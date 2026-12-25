@@ -29,11 +29,18 @@
     teacherTestSubmitOpen: {},
     // Đính kèm phần chữa chi tiết AI khi công bố cho lessonId nào
     shareAiDetailsChecked: {},
-    // Ảnh đáp án tạm thời trong Modal Thêm/Sửa buổi học
+    // Ảnh đáp án & tệp đính kèm tạm thời trong Modal Thêm/Sửa buổi học
     modalRubricImages: [],
-    // Trạng thái xoay/zoom của Lightbox
+    modalDocFiles: [],
+    modalProblemFiles: [],
+    modalPendingDeleteFileIds: [],
+    // Trạng thái xoay/zoom/tải về của Lightbox & PDF Viewer
     lightboxRotation: 0,
     lightboxZoomed: false,
+    lightboxFileName: "tai-lieu.jpg",
+    pdfCurrentBlobUrl: "",
+    pdfCurrentDataUrl: "",
+    pdfCurrentFileName: "tai-lieu.pdf",
   };
 
   // ============ TIỆN ÍCH CHUNG ============
@@ -59,6 +66,108 @@
 
   function generateId(prefix) {
     return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function formatFileSize(bytes) {
+    const n = Number(bytes) || 0;
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function getFileIcon(name = "", mime = "") {
+    const lower = `${name} ${mime}`.toLowerCase();
+    if (lower.includes("pdf")) return "📕";
+    if (lower.includes("word") || /\.docx?\b/.test(lower)) return "📘";
+    if (lower.includes("excel") || lower.includes("spreadsheet") || /\.xlsx?\b/.test(lower)) return "📊";
+    if (lower.includes("powerpoint") || lower.includes("presentation") || /\.pptx?\b/.test(lower)) return "📙";
+    if (lower.includes("image/") || /\.(png|jpe?g|webp|gif)\b/.test(lower)) return "🖼️";
+    return "📎";
+  }
+
+  function dataUrlToBlobUrl(dataUrl) {
+    const match = /^data:([^;]+);base64,(.+)$/.exec(dataUrl || "");
+    if (!match) return dataUrl;
+    const mime = match[1];
+    const bin = atob(match[2]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const blob = new Blob([bytes], { type: mime });
+    return URL.createObjectURL(blob);
+  }
+
+  function triggerFileDownload(dataUrl, fileName) {
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = fileName || "tai-lieu";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function renderDirectFileChips(lessonId, bucket, files, isTeacher) {
+    if (!Array.isArray(files) || files.length === 0) return "";
+    return `
+      <div class="direct-files-strip">
+        ${files
+          .map(
+            (f) => `
+          <span class="file-chip-wrap">
+            <button type="button" class="file-chip-btn open-direct-file-btn" data-file-id="${escapeHtml(
+              f.id
+            )}" data-file-name="${escapeHtml(f.name)}" title="Bấm để xem hoặc tải ${escapeHtml(f.name)}">
+              <span>${getFileIcon(f.name, f.mimeType)}</span>
+              <span class="file-chip-name">${escapeHtml(f.name)}</span>
+              <span class="file-chip-size">(${escapeHtml(formatFileSize(f.size))})</span>
+            </button>
+            ${
+              isTeacher
+                ? `<button type="button" class="file-chip-del delete-direct-file-btn" data-lesson-id="${escapeHtml(
+                    lessonId
+                  )}" data-bucket="${escapeHtml(bucket)}" data-file-id="${escapeHtml(
+                    f.id
+                  )}" title="Xóa tệp này">✕</button>`
+                : ""
+            }
+          </span>`
+          )
+          .join("")}
+      </div>
+    `;
+  }
+
+  async function openDirectFile(fileId, fallbackName = "tai-lieu") {
+    showToast("Đang mở tệp...", "info");
+    try {
+      const record = await window.dataStore.downloadDirectFile(fileId);
+      const name = record.name || fallbackName;
+      const mime = (record.mimeType || "").toLowerCase();
+
+      if (mime.startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(name)) {
+        openLightbox(record.dataUrl, name, name);
+        return;
+      }
+
+      if (mime.includes("pdf") || /\.pdf$/i.test(name)) {
+        if (ui.pdfCurrentBlobUrl) {
+          URL.revokeObjectURL(ui.pdfCurrentBlobUrl);
+        }
+        const blobUrl = dataUrlToBlobUrl(record.dataUrl);
+        ui.pdfCurrentBlobUrl = blobUrl;
+        ui.pdfCurrentDataUrl = record.dataUrl;
+        ui.pdfCurrentFileName = name;
+        $("pdf-viewer-title").textContent = `📕 ${name}`;
+        $("pdf-viewer-frame").src = blobUrl;
+        $("pdf-viewer-modal").classList.remove("hidden");
+        return;
+      }
+
+      // Word, Excel, PowerPoint hoặc định dạng khác -> tải thẳng về máy
+      triggerFileDownload(record.dataUrl, name);
+      showToast(`Đã tải tệp "${name}" về máy!`, "success");
+    } catch (err) {
+      showToast(err.message || "Không mở được tệp này.", "error");
+    }
   }
 
   function formatVnd(amount) {
@@ -1145,22 +1254,52 @@
         <div class="page-block">
           <div class="block-label">Tài liệu & liên kết buổi học</div>
           <div class="pill-link-row">
-            ${makeResourceLink(links.doc, "📄", "Tài liệu")}
+            ${
+              links.doc?.trim() || !(lesson.attachments?.docs?.length > 0)
+                ? makeResourceLink(links.doc, "📄", "Tài liệu")
+                : ""
+            }
             ${makeResourceLink(links.classroom, "🔗", "Link lớp học")}
             ${makeResourceLink(links.video, "🎬", "Video buổi học")}
+            ${
+              isTeacher
+                ? `<label class="quick-upload-pill" title="Tải thẳng PDF, Word, Ảnh lên mục Tài liệu (tối đa 8 MB)">
+                    📎 + Tải tệp lên
+                    <input type="file" class="direct-file-upload-input" data-lesson-id="${escapeHtml(
+                      lesson.id
+                    )}" data-bucket="docs" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,image/*" multiple hidden />
+                  </label>`
+                : ""
+            }
           </div>
+          ${renderDirectFileChips(lesson.id, "docs", lesson.attachments?.docs, isTeacher)}
         </div>
 
         <div class="page-block">
           <div class="block-label">Đề bài</div>
           <div class="pill-link-row">
-            ${makeResourceLink(links.problem, "📌", "Link đề bài")}
+            ${
+              links.problem?.trim() || !(lesson.attachments?.problems?.length > 0)
+                ? makeResourceLink(links.problem, "📌", "Link đề bài")
+                : ""
+            }
+            ${
+              isTeacher
+                ? `<label class="quick-upload-pill" title="Tải thẳng PDF, Word, Ảnh lên mục Đề bài (tối đa 8 MB)">
+                    📎 + Tải tệp đề lên
+                    <input type="file" class="direct-file-upload-input" data-lesson-id="${escapeHtml(
+                      lesson.id
+                    )}" data-bucket="problems" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,image/*" multiple hidden />
+                  </label>`
+                : ""
+            }
             ${
               isTeacher && (hw.rubric || (hw.rubricImages || []).length > 0)
                 ? `<span class="status-chip ai-grading" title="Chỉ giáo viên thấy">✨ Đã có đáp án chuẩn cho Gemini</span>`
                 : ""
             }
           </div>
+          ${renderDirectFileChips(lesson.id, "problems", lesson.attachments?.problems, isTeacher)}
         </div>
 
         <div class="page-block">
@@ -1900,9 +2039,38 @@
     $("lesson-ai-rubric").value = isEdit ? lessonToEdit.homework?.rubric || "" : "";
 
     ui.modalRubricImages = isEdit ? [...(lessonToEdit.homework?.rubricImages || [])] : [];
+    ui.modalDocFiles = isEdit ? [...(lessonToEdit.attachments?.docs || [])] : [];
+    ui.modalProblemFiles = isEdit ? [...(lessonToEdit.attachments?.problems || [])] : [];
+    ui.modalPendingDeleteFileIds = [];
     renderModalRubricThumbs();
+    renderModalDirectFiles();
 
     $("lesson-modal").classList.remove("hidden");
+  }
+
+  function renderModalDirectFiles() {
+    const renderList = (containerId, list, bucket) => {
+      const el = $(containerId);
+      if (!el) return;
+      if (list.length === 0) {
+        el.innerHTML = `<div class="field-help">Chưa tải tệp nào</div>`;
+        return;
+      }
+      el.innerHTML = list
+        .map(
+          (f, idx) => `
+        <div class="modal-file-row">
+          <span class="modal-file-row-name">${getFileIcon(f.name, f.mimeType)} ${escapeHtml(
+            f.name
+          )} <span class="file-chip-size">(${escapeHtml(formatFileSize(f.size))})</span></span>
+          <button type="button" class="extra-fee-del remove-modal-direct-file-btn" data-bucket="${bucket}" data-idx="${idx}" title="Xóa tệp">✕</button>
+        </div>
+      `
+        )
+        .join("");
+    };
+    renderList("modal-doc-files-list", ui.modalDocFiles, "docs");
+    renderList("modal-problem-files-list", ui.modalProblemFiles, "problems");
   }
 
   function renderModalRubricThumbs() {
@@ -2120,9 +2288,10 @@
   }
 
   // ============ LIGHTBOX XEM ẢNH ============
-  function openLightbox(src, caption = "Ảnh bài làm") {
+  function openLightbox(src, caption = "Ảnh bài làm", fileName = "anh-tai-lieu.jpg") {
     ui.lightboxRotation = 0;
     ui.lightboxZoomed = false;
+    ui.lightboxFileName = fileName || "anh-tai-lieu.jpg";
     const img = $("lightbox-img");
     img.src = src;
     img.style.transform = "rotate(0deg)";
@@ -2676,6 +2845,33 @@
         return;
       }
 
+      // Mở tệp Tài liệu / Đề bài đã tải trực tiếp
+      const openFileBtn = e.target.closest(".open-direct-file-btn");
+      if (openFileBtn) {
+        openDirectFile(openFileBtn.dataset.fileId, openFileBtn.dataset.fileName);
+        return;
+      }
+
+      // GV xóa tệp Tài liệu / Đề bài trực tiếp trên trang sổ
+      const delFileBtn = e.target.closest(".delete-direct-file-btn");
+      if (delFileBtn) {
+        const lid = delFileBtn.dataset.lessonId;
+        const bucket = delFileBtn.dataset.bucket;
+        const fid = delFileBtn.dataset.fileId;
+        const ls = window.dataStore.state.lessons.find((l) => l.id === lid);
+        if (ls && confirm("Bạn có chắc muốn xóa tệp này khỏi buổi học?")) {
+          const prevAtt = ls.attachments || { docs: [], problems: [] };
+          const nextBucketList = (prevAtt[bucket] || []).filter((f) => f.id !== fid);
+          await window.dataStore.saveLesson({
+            ...ls,
+            attachments: { ...prevAtt, [bucket]: nextBucketList },
+          });
+          await window.dataStore.deleteUploadedFile(fid).catch(() => {});
+          showToast("Đã xóa tệp đính kèm.");
+        }
+        return;
+      }
+
       // Mở nhanh tab Cài đặt Gemini
       if (e.target.closest(".open-gemini-settings-btn")) {
         openSettingsModal("tab-gemini");
@@ -2691,8 +2887,40 @@
       }
     });
 
-    // Chọn ảnh nộp bài
+    // Chọn ảnh nộp bài hoặc tải thẳng tệp Tài liệu / Đề bài ngay trên trang buổi học
     spreadEl.addEventListener("change", async (e) => {
+      const directInp = e.target.closest(".direct-file-upload-input");
+      if (directInp) {
+        const lid = directInp.dataset.lessonId;
+        const bucket = directInp.dataset.bucket; // "docs" | "problems"
+        const files = Array.from(directInp.files || []);
+        directInp.value = "";
+        if (!files.length) return;
+        const ls = window.dataStore.state.lessons.find((l) => l.id === lid);
+        if (!ls) return;
+
+        showToast(`Đang tải ${files.length} tệp lên Cloud...`, "info");
+        const uploaded = [];
+        for (const f of files) {
+          try {
+            const meta = await window.dataStore.uploadDirectFile(f);
+            uploaded.push(meta);
+          } catch (err) {
+            showToast(err.message || `Lỗi tải tệp ${f.name}`, "error");
+          }
+        }
+        if (uploaded.length > 0) {
+          const prevAtt = ls.attachments || { docs: [], problems: [] };
+          const nextList = [...(prevAtt[bucket] || []), ...uploaded];
+          await window.dataStore.saveLesson({
+            ...ls,
+            attachments: { ...prevAtt, [bucket]: nextList },
+          });
+          showToast(`✅ Đã tải thành công ${uploaded.length} tệp lên buổi học!`, "success");
+        }
+        return;
+      }
+
       const fileInp = e.target.closest(".hw-file-input");
       if (fileInp) {
         const lid = fileInp.dataset.lessonId;
@@ -2805,7 +3033,49 @@
       closeNotifDrawer();
     });
 
-    // 7. Modal Thêm/Sửa Buổi học
+    // 7. Modal Thêm/Sửa Buổi học (bao gồm tải tệp Tài liệu & Đề bài trực tiếp)
+    async function handleModalDirectFileInput(e, bucket) {
+      const files = Array.from(e.target.files || []);
+      e.target.value = "";
+      if (!files.length) return;
+      showToast(`Đang tải ${files.length} tệp lên...`, "info");
+      let okCount = 0;
+      for (const f of files) {
+        try {
+          const meta = await window.dataStore.uploadDirectFile(f);
+          if (bucket === "docs") ui.modalDocFiles.push(meta);
+          else ui.modalProblemFiles.push(meta);
+          okCount++;
+        } catch (err) {
+          showToast(err.message || `Lỗi tải tệp ${f.name}`, "error");
+        }
+      }
+      renderModalDirectFiles();
+      if (okCount > 0) {
+        showToast(`✅ Đã đính kèm ${okCount} tệp! Bấm "Lưu buổi học" để hoàn tất.`, "success");
+      }
+    }
+
+    $("lesson-doc-files-input").addEventListener("change", (e) =>
+      handleModalDirectFileInput(e, "docs")
+    );
+    $("lesson-problem-files-input").addEventListener("change", (e) =>
+      handleModalDirectFileInput(e, "problems")
+    );
+
+    const handleRemoveModalFileClick = (e) => {
+      const btn = e.target.closest(".remove-modal-direct-file-btn");
+      if (!btn) return;
+      const bucket = btn.dataset.bucket;
+      const idx = Number(btn.dataset.idx);
+      const list = bucket === "docs" ? ui.modalDocFiles : ui.modalProblemFiles;
+      const [removed] = list.splice(idx, 1);
+      if (removed?.id) ui.modalPendingDeleteFileIds.push(removed.id);
+      renderModalDirectFiles();
+    };
+    $("modal-doc-files-list").addEventListener("click", handleRemoveModalFileClick);
+    $("modal-problem-files-list").addEventListener("click", handleRemoveModalFileClick);
+
     $("lesson-rubric-images").addEventListener("change", async (e) => {
       const files = Array.from(e.target.files || []);
       for (const f of files.slice(0, 4)) {
@@ -2848,6 +3118,10 @@
           video: $("lesson-video-url").value.trim(),
           problem: $("lesson-problem-url").value.trim(),
         },
+        attachments: {
+          docs: [...ui.modalDocFiles],
+          problems: [...ui.modalProblemFiles],
+        },
         homework: {
           text: $("lesson-hw-text").value.trim(),
           dueDate: $("lesson-hw-due").value,
@@ -2870,6 +3144,10 @@
       };
 
       await window.dataStore.saveLesson(lessonObj);
+      for (const delFid of ui.modalPendingDeleteFileIds) {
+        window.dataStore.deleteUploadedFile(delFid).catch(() => {});
+      }
+      ui.modalPendingDeleteFileIds = [];
       ui.selectedMonth = monthKey;
       ui.spreadIndex = 0;
       $("lesson-modal").classList.add("hidden");
@@ -3088,6 +3366,11 @@
       });
     });
 
+    $("lightbox-download-btn").addEventListener("click", () => {
+      const src = $("lightbox-img").src;
+      if (src) triggerFileDownload(src, ui.lightboxFileName || "tai-lieu.jpg");
+    });
+
     $("lightbox-rotate-btn").addEventListener("click", () => {
       ui.lightboxRotation = (ui.lightboxRotation + 90) % 360;
       $("lightbox-img").style.transform = `rotate(${ui.lightboxRotation}deg)`;
@@ -3097,6 +3380,18 @@
       ui.lightboxZoomed = !ui.lightboxZoomed;
       $("lightbox-img").classList.toggle("zoomed", ui.lightboxZoomed);
       $("lightbox-zoom-btn").textContent = ui.lightboxZoomed ? "🔎 Thu vừa" : "🔍 Phóng to";
+    });
+
+    $("pdf-open-newtab-btn").addEventListener("click", () => {
+      if (ui.pdfCurrentBlobUrl) {
+        window.open(ui.pdfCurrentBlobUrl, "_blank", "noopener,noreferrer");
+      }
+    });
+
+    $("pdf-download-btn").addEventListener("click", () => {
+      if (ui.pdfCurrentDataUrl) {
+        triggerFileDownload(ui.pdfCurrentDataUrl, ui.pdfCurrentFileName || "tai-lieu.pdf");
+      }
     });
   }
 

@@ -297,6 +297,11 @@
     }
 
     async deleteLesson(lessonId) {
+      const targetLesson = this.state.lessons.find((l) => l.id === lessonId);
+      const fileIdsToClean = [
+        ...(targetLesson?.attachments?.docs || []).map((f) => f.id),
+        ...(targetLesson?.attachments?.problems || []).map((f) => f.id),
+      ];
       this.state.lessons = this.state.lessons.filter((l) => l.id !== lessonId);
       const removedSubs = this.state.submissions.filter((s) => s.lessonId === lessonId);
       this.state.submissions = this.state.submissions.filter((s) => s.lessonId !== lessonId);
@@ -308,6 +313,10 @@
         batch.delete(ref.collection("lessons").doc(lessonId));
         removedSubs.forEach((s) => batch.delete(ref.collection("submissions").doc(s.id)));
         await batch.commit();
+      }
+      // Dọn các tệp tài liệu/đề bài gắn với buổi học đã xóa
+      for (const fid of fileIdsToClean) {
+        this.deleteUploadedFile(fid).catch(() => {});
       }
       this._emit();
     }
@@ -383,6 +392,182 @@
 
     exportFullData() {
       return JSON.stringify(this.state, null, 2);
+    }
+
+    // ============ KHO LƯU TỆP TRỰC TIẾP (TÀI LIỆU & ĐỀ BÀI) ============
+    // Lưu chia mảnh (~600KB/doc) vào Firestore subcollection `classes/{classId}/files/{fileId}`
+    // kèm bộ nhớ đệm IndexedDB để tải siêu nhanh và chạy được cả ở Local Mode.
+    _openFileIdb() {
+      return new Promise((resolve, reject) => {
+        if (!("indexedDB" in window)) {
+          resolve(null);
+          return;
+        }
+        const req = indexedDB.open("soLopHoc_files_db_v1", 1);
+        req.onupgradeneeded = (e) => {
+          const idb = e.target.result;
+          if (!idb.objectStoreNames.contains("files")) {
+            idb.createObjectStore("files", { keyPath: "id" });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async _putFileIdb(record) {
+      const idb = await this._openFileIdb().catch(() => null);
+      if (!idb) return;
+      return new Promise((resolve) => {
+        const tx = idb.transaction("files", "readwrite");
+        tx.objectStore("files").put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    }
+
+    async _getFileIdb(fileId) {
+      const idb = await this._openFileIdb().catch(() => null);
+      if (!idb) return null;
+      return new Promise((resolve) => {
+        const tx = idb.transaction("files", "readonly");
+        const req = tx.objectStore("files").get(fileId);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    }
+
+    async _deleteFileIdb(fileId) {
+      const idb = await this._openFileIdb().catch(() => null);
+      if (!idb) return;
+      return new Promise((resolve) => {
+        const tx = idb.transaction("files", "readwrite");
+        tx.objectStore("files").delete(fileId);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    }
+
+    async uploadDirectFile(file) {
+      const MAX_BYTES = 8 * 1024 * 1024; // 8 MB tối đa mỗi tệp
+      if (!file) throw new Error("Không có tệp được chọn.");
+      if (file.size > MAX_BYTES) {
+        throw new Error(
+          `Tệp "${file.name}" nặng ${(file.size / 1024 / 1024).toFixed(
+            1
+          )} MB (vượt quá giới hạn 8 MB). Với tệp quá lớn hãy nén nhẹ hoặc dùng link Drive.`
+        );
+      }
+
+      let mimeType = file.type || "application/octet-stream";
+      let dataUrl = "";
+      let finalSize = file.size;
+
+      // Nếu là ảnh lớn > 900KB -> nén nhẹ thông minh giữ nguyên độ nét
+      if (/^image\/(jpeg|jpg|png|webp)$/i.test(mimeType) && file.size > 900 * 1024) {
+        const compressed = await window.compressImageFile(file, 1800, 0.84);
+        dataUrl = compressed.dataUrl;
+        mimeType = compressed.mimeType;
+        finalSize = Math.round((dataUrl.length * 3) / 4);
+      } else {
+        dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error("Không đọc được tệp từ máy."));
+          reader.readAsDataURL(file);
+        });
+      }
+
+      const fileId = `file-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      const uploadedAt = new Date().toISOString();
+      const meta = {
+        id: fileId,
+        name: file.name || "tai-lieu",
+        size: finalSize,
+        mimeType,
+        uploadedAt,
+      };
+
+      // Lưu cache cục bộ (IndexedDB)
+      await this._putFileIdb({ ...meta, dataUrl });
+
+      // Nếu đang kết nối Firebase Cloud -> tách thành từng mảnh <= 600KB để lưu vào Firestore miễn phí
+      if (this.mode === "cloud" && this.db) {
+        const CHUNK_SIZE = 600000;
+        const chunks = [];
+        for (let offset = 0; offset < dataUrl.length; offset += CHUNK_SIZE) {
+          chunks.push(dataUrl.slice(offset, offset + CHUNK_SIZE));
+        }
+
+        const fileDocRef = this._classRef().collection("files").doc(fileId);
+        await fileDocRef.set({
+          ...meta,
+          chunkCount: chunks.length,
+        });
+
+        for (let i = 0; i < chunks.length; i++) {
+          await fileDocRef.collection("chunks").doc(`c_${i}`).set({
+            index: i,
+            data: chunks[i],
+          });
+        }
+      }
+
+      return meta;
+    }
+
+    async downloadDirectFile(fileId) {
+      // 1. Ưu tiên đọc từ cache cục bộ IndexedDB (mở tức thì không tốn lượt đọc Cloud)
+      const cached = await this._getFileIdb(fileId);
+      if (cached && cached.dataUrl) {
+        return cached;
+      }
+
+      // 2. Nếu chưa có trên máy này (VD: Học sinh/Phụ huynh mở trên điện thoại) -> tải từ Firestore
+      if (this.mode === "cloud" && this.db) {
+        const fileDocRef = this._classRef().collection("files").doc(fileId);
+        const headerSnap = await fileDocRef.get();
+        if (!headerSnap.exists) {
+          throw new Error("Không tìm thấy tệp trên Cloud (có thể giáo viên đã xóa).");
+        }
+        const meta = headerSnap.data();
+        const chunksSnap = await fileDocRef.collection("chunks").get();
+        const parts = [];
+        chunksSnap.forEach((doc) => {
+          const d = doc.data();
+          parts[Number(d.index) || 0] = d.data || "";
+        });
+        const dataUrl = parts.join("");
+        if (!dataUrl) throw new Error("Dữ liệu tệp bị trống hoặc chưa tải xong.");
+
+        const fullRecord = {
+          id: fileId,
+          name: meta.name || "tai-lieu",
+          size: meta.size || 0,
+          mimeType: meta.mimeType || "application/octet-stream",
+          uploadedAt: meta.uploadedAt || "",
+          dataUrl,
+        };
+        // Lưu cache lại để lần mở sau không cần tải lại
+        await this._putFileIdb(fullRecord);
+        return fullRecord;
+      }
+
+      throw new Error(
+        "Tệp này được lưu cục bộ trên máy khác. Hãy kết nối Cloud Firebase để đồng bộ tệp giữa các thiết bị."
+      );
+    }
+
+    async deleteUploadedFile(fileId) {
+      await this._deleteFileIdb(fileId);
+      if (this.mode === "cloud" && this.db) {
+        const fileDocRef = this._classRef().collection("files").doc(fileId);
+        const chunksSnap = await fileDocRef.collection("chunks").get();
+        const batch = this.db.batch();
+        chunksSnap.forEach((doc) => batch.delete(doc.ref));
+        batch.delete(fileDocRef);
+        await batch.commit();
+      }
     }
   }
 
