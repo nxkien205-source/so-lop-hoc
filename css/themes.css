@@ -1,0 +1,564 @@
+/* =========================================================
+   BỘ SƯU TẬP GIAO DIỆN MỞ RỘNG:
+   - Lễ hội & Ngày lễ Việt Nam (Giáng Sinh, Tết, Trung Thu, 2/9, 20/11, 8/3)
+   - 12 Cung Hoàng Đạo (Bạch Dương -> Song Ngư)
+   - Hiệu ứng trang trí nền nhẹ (Tuyết rơi, Hoa mai/đào, Sao trời)
+   ========================================================= */
+
+/* ---------- LỄ HỘI & NGÀY LỄ VIỆT NAM ---------- */
+
+/* Giáng Sinh (Noel): Xanh lá thông + đỏ rượu vang + nền tuyết dịu */
+[data-theme="christmas"] {
+  --bg-page: #f2f7f4;
+  --paper-line: rgba(30, 102, 66, 0.14);
+  --surface: #ffffff;
+  --surface-card: #fdfefe;
+  --surface-muted: #eff6f1;
+  --surface-hover: #e2f0e7;
+  --border: #cfe1d5;
+  --border-strong: #aecab7;
+
+  --text-primary: #1c2e24;
+  --text-heading: #14532d;
+  --text-secondary: #4a6354;
+  --text-muted: #7b9284;
+
+  --accent: #b91c1c;
+  --accent-hover: #991b1b;
+  --accent-soft: #fde8e8;
+  --accent-text: #ffffff;
+
+  --book-cover: #1e5631;
+  --book-page: #fffefb;
+  --book-spine-shadow: rgba(20, 83, 45, 0.14);
+}
+
+/* Tết Nguyên Đán: Giấy vàng kem ấm + đỏ son + vàng kim may mắn */
+[data-theme="tet"] {
+  --bg-page: #fff7e6;
+  --paper-line: rgba(217, 119, 6, 0.17);
+  --surface: #fffdf8;
+  --surface-card: #fffcf4;
+  --surface-muted: #fef1d6;
+  --surface-hover: #fde5b8;
+  --border: #f0d095;
+  --border-strong: #dfb15d;
+
+  --text-primary: #3b1c14;
+  --text-heading: #9b1c1c;
+  --text-secondary: #7a4b32;
+  --text-muted: #a67c5b;
+
+  --accent: #c81e1e;
+  --accent-hover: #9b1c1c;
+  --accent-soft: #fde8e2;
+  --accent-text: #ffffff;
+
+  --book-cover: #c81e1e;
+  --book-page: #fffdf8;
+  --book-spine-shadow: rgba(180, 62, 20, 0.16);
+}
+
+/* Tết Trung Thu: Đêm xanh chàm sâu + vàng trăng rằm ấm áp (Dark-styled) */
+[data-theme="midautumn"] {
+  --bg-page: #131a30;
+  --paper-line: rgba(245, 194, 91, 0.08);
+  --surface: #1b2442;
+  --surface-card: #1f294a;
+  --surface-muted: #27335c;
+  --surface-hover: #303f70;
+  --border: #36457a;
+  --border-strong: #4d60a1;
+
+  --text-primary: #f2ecde;
+  --text-heading: #fde68a;
+  --text-secondary: #b9c3e0;
+  --text-muted: #8493bd;
+
+  --accent: #f59e0b;
+  --accent-hover: #d97706;
+  --accent-soft: rgba(245, 158, 11, 0.18);
+  --accent-text: #1c1505;
+
+  --btn-dark: #384a82;
+  --btn-dark-hover: #475d9e;
+
+  --book-cover: #2c3a6e;
+  --book-page: #1b2440;
+  --book-spine-shadow: rgba(0, 0, 0, 0.45);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 12px 34px rgba(0, 0, 0, 0.45);
+  --shadow-book: 0 18px 44px rgba(0, 0, 0, 0.5);
+
+  --ai-bg: rgba(139, 92, 246, 0.15);
+  --ai-border: rgba(167, 139, 250, 0.35);
+  --ai-accent: #c4b5fd;
+  --ai-soft: rgba(139, 92, 246, 0.24);
+
+  --success: #4ade80;
+  --success-bg: rgba(74, 222, 128, 0.15);
+  --warn: #fbbf24;
+  --warn-bg: rgba(251, 191, 36, 0.18);
+  --danger: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.18);
+}
+
+/* Quốc Khánh 2/9 & 30/4: Trang trọng, cờ đỏ sao vàng */
+[data-theme="vn-national"] {
+  --bg-page: #fff6f4;
+  --paper-line: rgba(218, 37, 29, 0.12);
+  --surface: #ffffff;
+  --surface-card: #fffdfd;
+  --surface-muted: #feefeb;
+  --surface-hover: #fce0d8;
+  --border: #f0cbc2;
+  --border-strong: #dfa496;
+
+  --text-primary: #2d1816;
+  --text-heading: #a81b15;
+  --text-secondary: #6e4b46;
+  --text-muted: #9c7974;
+
+  --accent: #da251d;
+  --accent-hover: #b31c15;
+  --accent-soft: #fde8e7;
+  --accent-text: #fff9db;
+
+  --book-cover: #b81d18;
+  --book-page: #fffefc;
+  --book-spine-shadow: rgba(168, 27, 21, 0.14);
+}
+
+/* Ngày Nhà Giáo Việt Nam 20/11: Xanh cốm & vàng hướng dương */
+[data-theme="vn-teachers"] {
+  --bg-page: #f5f9f1;
+  --paper-line: rgba(63, 125, 75, 0.15);
+  --surface: #fffffc;
+  --surface-card: #fdfef9;
+  --surface-muted: #edf5e6;
+  --surface-hover: #e0edd4;
+  --border: #cfe0c1;
+  --border-strong: #b0c99b;
+
+  --text-primary: #1f3122;
+  --text-heading: #235d36;
+  --text-secondary: #536b57;
+  --text-muted: #829985;
+
+  --accent: #2f7d4b;
+  --accent-hover: #226038;
+  --accent-soft: #e3f4e8;
+  --accent-text: #ffffff;
+
+  --book-cover: #c8dbb7;
+  --book-page: #fffffc;
+  --book-spine-shadow: rgba(47, 125, 75, 0.13);
+}
+
+/* Ngày 8/3 & 20/10: Hồng sen thanh nhã */
+[data-theme="vn-women"] {
+  --bg-page: #fff2f7;
+  --paper-line: rgba(194, 59, 117, 0.14);
+  --surface: #ffffff;
+  --surface-card: #fffbfd;
+  --surface-muted: #fce9f1;
+  --surface-hover: #f8d8e6;
+  --border: #ecc8d8;
+  --border-strong: #daa3bc;
+
+  --text-primary: #361b29;
+  --text-heading: #8f2254;
+  --text-secondary: #754e60;
+  --text-muted: #a67f92;
+
+  --accent: #c23b75;
+  --accent-hover: #9e2b5c;
+  --accent-soft: #fce6f0;
+  --accent-text: #ffffff;
+
+  --book-cover: #e8bfd1;
+  --book-page: #fffdfe;
+  --book-spine-shadow: rgba(168, 49, 100, 0.13);
+}
+
+/* ---------- 12 CUNG HOÀNG ĐẠO ---------- */
+
+/* ♈ Bạch Dương (Lửa) */
+[data-theme="zodiac-aries"] {
+  --bg-page: #fff5f1;
+  --paper-line: rgba(217, 56, 41, 0.13);
+  --surface: #ffffff;
+  --surface-card: #fffdfb;
+  --surface-muted: #feedeb;
+  --surface-hover: #fcdfd9;
+  --border: #f0cbc4;
+  --border-strong: #dea69b;
+  --text-primary: #331c18;
+  --text-heading: #9c2419;
+  --text-secondary: #734f49;
+  --text-muted: #a3807a;
+  --accent: #d93829;
+  --accent-hover: #b32a1d;
+  --accent-soft: #fde8e5;
+  --book-cover: #e8bdb5;
+  --book-page: #fffefc;
+}
+
+/* ♉ Kim Ngưu (Đất) */
+[data-theme="zodiac-taurus"] {
+  --bg-page: #f2f7f2;
+  --paper-line: rgba(46, 125, 82, 0.15);
+  --surface: #ffffff;
+  --surface-card: #fcfefc;
+  --surface-muted: #e8f3eb;
+  --surface-hover: #daeadd;
+  --border: #c5dccb;
+  --border-strong: #a2c4ac;
+  --text-primary: #1b2f23;
+  --text-heading: #1e5b3a;
+  --text-secondary: #4e6959;
+  --text-muted: #7f9688;
+  --accent: #2e7d52;
+  --accent-hover: #22603e;
+  --accent-soft: #e1f4e9;
+  --book-cover: #bed6c5;
+  --book-page: #fdfefd;
+}
+
+/* ♊ Song Tử (Khí) */
+[data-theme="zodiac-gemini"] {
+  --bg-page: #fffbeb;
+  --paper-line: rgba(217, 119, 6, 0.15);
+  --surface: #ffffff;
+  --surface-card: #fffef9;
+  --surface-muted: #fef4d6;
+  --surface-hover: #fde9b5;
+  --border: #edd79c;
+  --border-strong: #d9ba6a;
+  --text-primary: #332712;
+  --text-heading: #92400e;
+  --text-secondary: #755e36;
+  --text-muted: #a38d65;
+  --accent: #d97706;
+  --accent-hover: #b45309;
+  --accent-soft: #fef0c7;
+  --book-cover: #ebd396;
+  --book-page: #fffefb;
+}
+
+/* ♋ Cự Giải (Nước) */
+[data-theme="zodiac-cancer"] {
+  --bg-page: #f0f6fb;
+  --paper-line: rgba(43, 108, 176, 0.14);
+  --surface: #ffffff;
+  --surface-card: #fbfdff;
+  --surface-muted: #e8f1fa;
+  --surface-hover: #dbe8f5;
+  --border: #cadbef;
+  --border-strong: #a7c2e0;
+  --text-primary: #19293a;
+  --text-heading: #1d4e89;
+  --text-secondary: #4e6780;
+  --text-muted: #7f95ab;
+  --accent: #2b6cb0;
+  --accent-hover: #1f538a;
+  --accent-soft: #e1effc;
+  --book-cover: #c4d7eb;
+  --book-page: #ffffff;
+}
+
+/* ♌ Sư Tử (Lửa) */
+[data-theme="zodiac-leo"] {
+  --bg-page: #fff7ea;
+  --paper-line: rgba(201, 106, 11, 0.16);
+  --surface: #fffefb;
+  --surface-card: #fffcf7;
+  --surface-muted: #fdeed6;
+  --surface-hover: #fbe1b8;
+  --border: #ebd0a2;
+  --border-strong: #d9b273;
+  --text-primary: #36220e;
+  --text-heading: #944606;
+  --text-secondary: #755538;
+  --text-muted: #a38568;
+  --accent: #c96a0b;
+  --accent-hover: #a15206;
+  --accent-soft: #feecd3;
+  --book-cover: #e3c28d;
+  --book-page: #fffdfa;
+}
+
+/* ♍ Xử Nữ (Đất) */
+[data-theme="zodiac-virgo"] {
+  --bg-page: #f5f6f0;
+  --paper-line: rgba(90, 114, 71, 0.15);
+  --surface: #fffffd;
+  --surface-card: #fcfdf9;
+  --surface-muted: #ecefe4;
+  --surface-hover: #e0e5d5;
+  --border: #cfd6c0;
+  --border-strong: #b4bf9f;
+  --text-primary: #252d1f;
+  --text-heading: #3d522f;
+  --text-secondary: #5c6853;
+  --text-muted: #8a9482;
+  --accent: #5a7247;
+  --accent-hover: #465936;
+  --accent-soft: #e7efe0;
+  --book-cover: #cbd3ba;
+  --book-page: #fffffd;
+}
+
+/* ♎ Thiên Bình (Khí) */
+[data-theme="zodiac-libra"] {
+  --bg-page: #f9f2f7;
+  --paper-line: rgba(157, 78, 140, 0.14);
+  --surface: #ffffff;
+  --surface-card: #fffbfd;
+  --surface-muted: #f4e7f1;
+  --surface-hover: #ebd7e7;
+  --border: #e0c7db;
+  --border-strong: #caa5c2;
+  --text-primary: #301f2d;
+  --text-heading: #6f2d61;
+  --text-secondary: #6e5268;
+  --text-muted: #9b8195;
+  --accent: #9d4e8c;
+  --accent-hover: #7d3a6f;
+  --accent-soft: #f6e4f2;
+  --book-cover: #dec2d8;
+  --book-page: #fffdfe;
+}
+
+/* ♏ Bọ Cạp (Nước - Dark huyền bí) */
+[data-theme="zodiac-scorpio"] {
+  --bg-page: #16111e;
+  --paper-line: rgba(217, 70, 130, 0.08);
+  --surface: #20192b;
+  --surface-card: #241c30;
+  --surface-muted: #2d233d;
+  --surface-hover: #382c4d;
+  --border: #3d3054;
+  --border-strong: #564475;
+
+  --text-primary: #efe8f7;
+  --text-heading: #f8b4cf;
+  --text-secondary: #b7a8cc;
+  --text-muted: #85769c;
+
+  --accent: #d9467a;
+  --accent-hover: #be3164;
+  --accent-soft: rgba(217, 70, 122, 0.2);
+  --accent-text: #ffffff;
+
+  --btn-dark: #43345e;
+  --btn-dark-hover: #534273;
+
+  --book-cover: #34264a;
+  --book-page: #1e1829;
+  --book-spine-shadow: rgba(0, 0, 0, 0.48);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 12px 34px rgba(0, 0, 0, 0.45);
+  --shadow-book: 0 18px 44px rgba(0, 0, 0, 0.5);
+
+  --ai-bg: rgba(168, 85, 247, 0.15);
+  --ai-border: rgba(192, 132, 252, 0.35);
+  --ai-accent: #d8b4fe;
+  --ai-soft: rgba(168, 85, 247, 0.24);
+
+  --success: #4ade80;
+  --success-bg: rgba(74, 222, 128, 0.15);
+  --warn: #fbbf24;
+  --warn-bg: rgba(251, 191, 36, 0.16);
+  --danger: #fb7185;
+  --danger-bg: rgba(251, 113, 133, 0.18);
+}
+
+/* ♐ Nhân Mã (Lửa) */
+[data-theme="zodiac-sagittarius"] {
+  --bg-page: #f5f1fc;
+  --paper-line: rgba(109, 59, 184, 0.14);
+  --surface: #ffffff;
+  --surface-card: #fdfcff;
+  --surface-muted: #efe9fa;
+  --surface-hover: #e4dbf6;
+  --border: #d7c9ef;
+  --border-strong: #bca6e3;
+  --text-primary: #241b38;
+  --text-heading: #4c248c;
+  --text-secondary: #5f507a;
+  --text-muted: #8c7ea6;
+  --accent: #6d3bb8;
+  --accent-hover: #552a96;
+  --accent-soft: #ede5fa;
+  --book-cover: #d2c2ed;
+  --book-page: #ffffff;
+}
+
+/* ♑ Ma Kết (Đất) */
+[data-theme="zodiac-capricorn"] {
+  --bg-page: #f2f1ed;
+  --paper-line: rgba(75, 85, 99, 0.14);
+  --surface: #ffffff;
+  --surface-card: #fdfdfc;
+  --surface-muted: #eae9e4;
+  --surface-hover: #dedcd5;
+  --border: #d1cfc7;
+  --border-strong: #b3b0a6;
+  --text-primary: #1f242b;
+  --text-heading: #2d3748;
+  --text-secondary: #555e6b;
+  --text-muted: #838b96;
+  --accent: #4b5563;
+  --accent-hover: #374151;
+  --accent-soft: #e7e9ec;
+  --book-cover: #c8c5bc;
+  --book-page: #fffffe;
+}
+
+/* ♒ Bảo Bình (Khí - Dark bầu trời sao) */
+[data-theme="zodiac-aquarius"] {
+  --bg-page: #0e1824;
+  --paper-line: rgba(14, 165, 233, 0.08);
+  --surface: #162333;
+  --surface-card: #1a293b;
+  --surface-muted: #21344a;
+  --surface-hover: #29405c;
+  --border: #2c4563;
+  --border-strong: #3e6087;
+
+  --text-primary: #e6f2fc;
+  --text-heading: #7dd3fc;
+  --text-secondary: #9fb8d1;
+  --text-muted: #6e8aa6;
+
+  --accent: #0ea5e9;
+  --accent-hover: #0284c7;
+  --accent-soft: rgba(14, 165, 233, 0.18);
+  --accent-text: #ffffff;
+
+  --btn-dark: #2c4869;
+  --btn-dark-hover: #385a82;
+
+  --book-cover: #1f3954;
+  --book-page: #152230;
+  --book-spine-shadow: rgba(0, 0, 0, 0.45);
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 12px 34px rgba(0, 0, 0, 0.45);
+  --shadow-book: 0 18px 44px rgba(0, 0, 0, 0.5);
+
+  --ai-bg: rgba(139, 92, 246, 0.16);
+  --ai-border: rgba(167, 139, 250, 0.35);
+  --ai-accent: #c4b5fd;
+  --ai-soft: rgba(139, 92, 246, 0.24);
+
+  --success: #34d399;
+  --success-bg: rgba(52, 211, 153, 0.16);
+  --warn: #fbbf24;
+  --warn-bg: rgba(251, 191, 36, 0.16);
+  --danger: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.18);
+}
+
+/* ♓ Song Ngư (Nước) */
+[data-theme="zodiac-pisces"] {
+  --bg-page: #eef9fa;
+  --paper-line: rgba(13, 148, 136, 0.14);
+  --surface: #ffffff;
+  --surface-card: #fbffff;
+  --surface-muted: #e3f5f5;
+  --surface-hover: #d3eded;
+  --border: #bfe3e3;
+  --border-strong: #98cfcf;
+  --text-primary: #142f33;
+  --text-heading: #0f6661;
+  --text-secondary: #476d70;
+  --text-muted: #789a9e;
+  --accent: #0d9488;
+  --accent-hover: #0f766e;
+  --accent-soft: #ddf5f3;
+  --book-cover: #b8e0e0;
+  --book-page: #ffffff;
+}
+
+/* =========================================================
+   HIỆU ỨNG TRANG TRÍ NỀN NHẸ (NOEL, TẾT, SAO HOÀNG ĐẠO)
+   ========================================================= */
+.theme-fx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.fx-particle {
+  position: absolute;
+  user-select: none;
+  opacity: 0.48;
+  will-change: transform, opacity;
+}
+
+.fx-particle.fx-snow {
+  top: -10%;
+  color: var(--accent);
+  animation: fxFall linear infinite;
+}
+
+.fx-particle.fx-petals {
+  top: -10%;
+  animation: fxPetalFall ease-in-out infinite;
+}
+
+.fx-particle.fx-stars {
+  color: var(--accent);
+  animation: fxTwinkle ease-in-out infinite;
+}
+
+@keyframes fxFall {
+  0% {
+    transform: translateY(0) translateX(0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.55;
+  }
+  88% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(112vh) translateX(28px) rotate(180deg);
+    opacity: 0;
+  }
+}
+
+@keyframes fxPetalFall {
+  0% {
+    transform: translateY(0) translateX(0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.52;
+  }
+  50% {
+    transform: translateY(55vh) translateX(35px) rotate(140deg);
+  }
+  90% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: translateY(112vh) translateX(-18px) rotate(300deg);
+    opacity: 0;
+  }
+}
+
+@keyframes fxTwinkle {
+  0%, 100% {
+    opacity: 0.14;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.52;
+    transform: scale(1.18);
+  }
+}
