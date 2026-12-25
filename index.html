@@ -723,11 +723,20 @@
           <div class="form-row-2">
             <div class="form-group">
               <label for="set-gemini-model">Model Gemini sử dụng</label>
-              <select id="set-gemini-model">
-                <option value="gemini-2.5-flash">gemini-2.5-flash (Khuyên dùng · Nhanh & chính xác)</option>
-                <option value="gemini-2.5-pro">gemini-2.5-pro (Chuyên sâu Toán nâng cao)</option>
-                <option value="gemini-2.0-flash">gemini-2.0-flash (Ổn định, nhẹ)</option>
-              </select>
+              <div class="custom-accent-row">
+                <select id="set-gemini-model">
+                  <option value="gemini-helium">gemini-helium (Khuyên dùng · Nhanh & miễn phí)</option>
+                  <option value="gemini-4-hydrogen">gemini-4-hydrogen (Ổn định hàng ngày)</option>
+                  <option value="gemini-4-neon">gemini-4-neon (Suy luận Toán khó · Paid API)</option>
+                  <option value="gemini-4-carbon">gemini-4-carbon (Chuyên sâu nhất · Paid API)</option>
+                  <option value="gemini-3.8-flash">gemini-3.8-flash (Nhanh & nhẹ)</option>
+                  <option value="gemini-2.5-flash">gemini-2.5-flash (Dự phòng đời cũ)</option>
+                </select>
+                <button type="button" id="fetch-gemini-models-btn" class="btn btn-sm btn-outline" style="white-space:nowrap;" title="Tải đúng danh sách model mà API Key của bạn hỗ trợ">
+                  🔄 Tải model
+                </button>
+              </div>
+              <small class="field-help">Dán API Key rồi bấm <strong>🔄 Tải model</strong> để tự cập nhật đúng các model khả dụng trên tài khoản của bạn.</small>
             </div>
             <div class="form-group">
               <label>Tự động chấm khi nộp bài</label>
