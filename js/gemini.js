@@ -62,9 +62,57 @@
   }
 
   /**
+   * Tự động tải danh sách model generateContent khả dụng từ API Key của người dùng
+   */
+  async function listAvailableModels(apiKey) {
+    const key = (apiKey || "").trim();
+    if (!key) throw new Error("Vui lòng nhập Gemini API Key trước.");
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(
+      key
+    )}&pageSize=100`;
+    const res = await fetch(url);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data?.error?.message || `Lỗi tải danh sách model (HTTP ${res.status})`);
+    }
+
+    const models = (data.models || [])
+      .filter((m) => {
+        const methods = m.supportedGenerationMethods || [];
+        const id = (m.name || "").replace(/^models\//, "").toLowerCase();
+        if (!methods.includes("generateContent")) return false;
+        if (!id.startsWith("gemini-")) return false;
+        if (/(embedding|tts|image|live|audio|veo|aqa|robotics)/.test(id)) return false;
+        return true;
+      })
+      .map((m) => ({
+        id: (m.name || "").replace(/^models\//, ""),
+        displayName: m.displayName || (m.name || "").replace(/^models\//, ""),
+      }));
+
+    // Sắp xếp ưu tiên Helium, Neon, Hydrogen, Carbon, 3.8 lên trên
+    const rank = (id) => {
+      if (id === "gemini-helium") return 1;
+      if (id === "gemini-4-hydrogen") return 2;
+      if (id === "gemini-4-neon") return 3;
+      if (id === "gemini-4-carbon") return 4;
+      if (id.includes("helium")) return 5;
+      if (id.includes("neon")) return 6;
+      if (id.includes("hydrogen")) return 7;
+      if (id.includes("carbon")) return 8;
+      if (id.includes("gemini-3")) return 9;
+      if (id.includes("gemini-2.5")) return 10;
+      return 20;
+    };
+    models.sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
+    return models;
+  }
+
+  /**
    * Kiểm tra kết nối API Key trong mục Cài đặt
    */
-  async function testGeminiConnection(apiKey, model = "gemini-2.5-flash") {
+  async function testGeminiConnection(apiKey, model = "gemini-helium") {
     const key = (apiKey || "").trim();
     if (!key) throw new Error("Vui lòng nhập Gemini API Key trước.");
 
@@ -96,7 +144,7 @@
   async function gradeSubmissionWithGemini({ lesson, submission, settings, extraInstruction = "" }) {
     const geminiCfg = settings?.gemini || {};
     const apiKey = (geminiCfg.apiKey || "").trim();
-    const model = geminiCfg.model || "gemini-2.5-flash";
+    const model = geminiCfg.model || "gemini-helium";
 
     // Nếu chưa có API Key và bật chế độ Demo -> chạy mô phỏng để user trải nghiệm trọn luồng
     if (!apiKey) {
@@ -233,6 +281,7 @@
   }
 
   window.geminiGrader = {
+    listAvailableModels,
     testConnection: testGeminiConnection,
     gradeSubmission: gradeSubmissionWithGemini,
   };

@@ -34,7 +34,7 @@ window.createSeedData = function createSeedData() {
       },
       gemini: {
         apiKey: "",
-        model: "gemini-2.5-flash",
+        model: "gemini-helium",
         autoGrade: true,
         customPrompt:
           "Chấm chi tiết từng bước giải Toán, chú ý điều kiện và kết luận. Lời nhận xét nhẹ nhàng, khích lệ học sinh tiến bộ.",
@@ -364,7 +364,7 @@ window.createSeedData = function createSeedData() {
         reviewStatus: "pending", // pending | approved | dismissed
         aiResult: {
           isDemo: true,
-          model: "gemini-2.5-flash",
+          model: "gemini-helium",
           gradedAt: "2026-12-06T23:30:14",
           suggestedScore: 8.5,
           completionRatio: "11/12",
@@ -410,7 +410,7 @@ window.createSeedData = function createSeedData() {
         reviewStatus: "pending",
         aiResult: {
           isDemo: true,
-          model: "gemini-2.5-flash",
+          model: "gemini-helium",
           gradedAt: "2026-12-10T21:58:12",
           suggestedScore: 9.5,
           completionRatio: "12/12",

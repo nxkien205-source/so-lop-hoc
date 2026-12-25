@@ -2120,7 +2120,15 @@
 
     // Tab Gemini
     $("set-gemini-key").value = settings.gemini?.apiKey || "";
-    $("set-gemini-model").value = settings.gemini?.model || "gemini-2.5-flash";
+    const savedModel = settings.gemini?.model || "gemini-helium";
+    const modelSel = $("set-gemini-model");
+    if (modelSel && !Array.from(modelSel.options).some((o) => o.value === savedModel)) {
+      const opt = document.createElement("option");
+      opt.value = savedModel;
+      opt.textContent = `${savedModel} (Đang lưu)`;
+      modelSel.appendChild(opt);
+    }
+    if (modelSel) modelSel.value = savedModel;
     $("set-gemini-auto").checked = settings.gemini?.autoGrade !== false;
     $("set-gemini-prompt").value = settings.gemini?.customPrompt || "";
     $("set-gemini-demo-fallback").checked = settings.gemini?.demoFallback !== false;
@@ -3230,6 +3238,46 @@
       }
     });
 
+    $("fetch-gemini-models-btn").addEventListener("click", async () => {
+      const resEl = $("gemini-test-result");
+      const key = $("set-gemini-key").value.trim();
+      resEl.className = "test-result-text";
+      if (!key) {
+        resEl.className = "test-result-text err";
+        resEl.textContent = "❌ Hãy dán Gemini API Key trước rồi bấm Tải model.";
+        return;
+      }
+      resEl.textContent = "Đang tải danh sách model khả dụng từ API Key...";
+      try {
+        const models = await window.geminiGrader.listAvailableModels(key);
+        if (!models.length) {
+          resEl.className = "test-result-text err";
+          resEl.textContent = "Không tìm thấy model phù hợp cho API Key này.";
+          return;
+        }
+        const sel = $("set-gemini-model");
+        const prevVal = sel.value;
+        sel.innerHTML = models
+          .map(
+            (m) =>
+              `<option value="${escapeHtml(m.id)}">${escapeHtml(m.id)}${
+                m.displayName && m.displayName !== m.id ? ` (${escapeHtml(m.displayName)})` : ""
+              }</option>`
+          )
+          .join("");
+        if (models.some((m) => m.id === prevVal)) {
+          sel.value = prevVal;
+        } else {
+          sel.value = models[0].id;
+        }
+        resEl.className = "test-result-text ok";
+        resEl.textContent = `✅ Đã tải ${models.length} model khả dụng từ API Key của bạn!`;
+      } catch (err) {
+        resEl.className = "test-result-text err";
+        resEl.textContent = `❌ Lỗi: ${err.message}`;
+      }
+    });
+
     $("test-gemini-btn").addEventListener("click", async () => {
       const resEl = $("gemini-test-result");
       resEl.className = "test-result-text";
@@ -3341,7 +3389,7 @@
         },
         gemini: {
           apiKey: $("set-gemini-key").value.trim(),
-          model: $("set-gemini-model").value || "gemini-2.5-flash",
+          model: $("set-gemini-model").value || "gemini-helium",
           autoGrade: $("set-gemini-auto").checked,
           customPrompt: $("set-gemini-prompt").value.trim(),
           demoFallback: $("set-gemini-demo-fallback").checked,
