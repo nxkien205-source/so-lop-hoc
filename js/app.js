@@ -608,6 +608,36 @@
     `;
   }
 
+  function isLessonBillable(lesson) {
+    if (!lesson) return false;
+    if (typeof lesson.chargeFee === "boolean") return lesson.chargeFee;
+    return lesson.type !== "extra" && Boolean(lesson.attended);
+  }
+
+  function getMonthlyExtras(monthKey) {
+    const map = window.dataStore.state.settings.monthlyExtras || {};
+    return Array.isArray(map[monthKey]) ? map[monthKey] : [];
+  }
+
+  function calculateMonthTuition(monthKey) {
+    const { settings } = window.dataStore.state;
+    const monthLessons = getLessonsInMonth(monthKey);
+    const billableLessons = monthLessons.filter(isLessonBillable);
+    const unitPrice = Number(settings.pricePerLesson) || 0;
+    const baseFee = billableLessons.length * unitPrice;
+    const extras = getMonthlyExtras(monthKey);
+    const extraTotal = extras.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    return {
+      monthLessons,
+      billableLessons,
+      unitPrice,
+      baseFee,
+      extras,
+      extraTotal,
+      totalFee: Math.max(0, baseFee + extraTotal),
+    };
+  }
+
   function renderSidebar(months, submissions) {
     const { settings } = window.dataStore.state;
     const monthList = $("month-list");
@@ -622,10 +652,11 @@
       )
       .join("");
 
-    const monthLessons = getLessonsInMonth(ui.selectedMonth);
+    const tuition = calculateMonthTuition(ui.selectedMonth);
+    const monthLessons = tuition.monthLessons;
     const officialLessons = monthLessons.filter((l) => l.type !== "extra");
     const extraLessons = monthLessons.filter((l) => l.type === "extra");
-    const billableLessons = officialLessons.filter((l) => l.attended);
+    const billableLessons = tuition.billableLessons;
 
     // Điểm trung bình tháng (chỉ tính các buổi đã duyệt)
     const graded = monthLessons.filter(
@@ -677,13 +708,78 @@
       parentCard.classList.toggle("hidden", !showParentCard);
     }
 
-    // Học phí tháng
-    const totalFee = billableLessons.length * (Number(settings.pricePerLesson) || 0);
-    $("tuition-amount").textContent = formatVnd(totalFee);
+    // Học phí tháng (Tự tích buổi & tự thêm giá)
+    $("tuition-amount").textContent = formatVnd(tuition.totalFee);
+    const unitSummary = $("tuition-unit-summary");
+    if (unitSummary) {
+      unitSummary.textContent = `${billableLessons.length} buổi × ${formatVnd(tuition.unitPrice)}`;
+    }
     const settledAt = settings.settledMonths?.[ui.selectedMonth];
     $("tuition-status").textContent = settledAt
       ? `Đã thông báo học phí (${formatShortDateTime(settledAt)})`
+      : tuition.extraTotal !== 0
+      ? `Gồm ${billableLessons.length} buổi + điều chỉnh ${formatVnd(tuition.extraTotal)}`
       : "Chưa chốt học phí";
+
+    // Đồng bộ ô chỉnh đơn giá nhanh & danh sách tích buổi (chỉ khi là GV)
+    const quickPriceInp = $("quick-price-input");
+    if (quickPriceInp && document.activeElement !== quickPriceInp) {
+      quickPriceInp.value = tuition.unitPrice || "";
+    }
+    document.querySelectorAll("#price-presets .price-chip").forEach((chip) => {
+      chip.classList.toggle("active", Number(chip.dataset.price) === tuition.unitPrice);
+    });
+
+    const checklistEl = $("tuition-lesson-checklist");
+    if (checklistEl) {
+      if (monthLessons.length === 0) {
+        checklistEl.innerHTML = `<div class="field-help">Chưa có buổi học nào trong tháng.</div>`;
+      } else {
+        checklistEl.innerHTML = monthLessons
+          .map((ls) => {
+            const checked = isLessonBillable(ls);
+            return `
+            <label class="tuition-check-item ${checked ? "checked" : ""}">
+              <span class="tuition-check-left">
+                <input type="checkbox" class="tuition-lesson-cb" data-lesson-id="${escapeHtml(
+                  ls.id
+                )}" ${checked ? "checked" : ""} />
+                <span>
+                  <div class="tuition-check-title">${escapeHtml(formatShortDate(ls.date))} · ${escapeHtml(
+                    ls.title
+                  )}</div>
+                  <div class="tuition-check-sub">${
+                    ls.type === "extra" ? "BT bổ trợ" : "Chính thức"
+                  }${checked ? " · +" + formatVnd(tuition.unitPrice) : " · 0 đ"}</div>
+                </span>
+              </span>
+            </label>
+          `;
+          })
+          .join("");
+      }
+      const allChecked =
+        monthLessons.length > 0 && monthLessons.every((ls) => isLessonBillable(ls));
+      const toggleAllBtn = $("tuition-check-all-btn");
+      if (toggleAllBtn) toggleAllBtn.textContent = allChecked ? "Bỏ tích hết" : "Tích hết";
+    }
+
+    const extrasEl = $("tuition-extras-list");
+    if (extrasEl) {
+      extrasEl.innerHTML = tuition.extras
+        .map(
+          (item) => `
+        <div class="extra-fee-row">
+          <span>${escapeHtml(item.label)}</span>
+          <span style="display:flex; align-items:center; gap:4px; font-weight:700;">
+            ${Number(item.amount) >= 0 ? "+" : ""}${formatVnd(item.amount)}
+            <button type="button" class="extra-fee-del" data-extra-id="${escapeHtml(item.id)}" title="Xóa khoản này">✕</button>
+          </span>
+        </div>
+      `
+        )
+        .join("");
+    }
   }
 
   function renderBookSpread() {
@@ -794,9 +890,79 @@
       return `<span class="resource-pill disabled">${icon} ${label} · chưa cập nhật</span>`;
     };
 
-    // Render danh sách bài đã nộp
-    const submissionsHtml = submissions
-      .map((sub) => renderSubmissionCard(lesson, sub))
+    // Tính toán & gom nhóm tiến độ nộp bài nhiều lần theo từng ngày
+    const totalTasks = Number(hw.totalTasks) || 0;
+    const chronologicalSubs = [...submissions].sort((a, b) => (a.attempt || 0) - (b.attempt || 0));
+    const latestSub = chronologicalSubs[chronologicalSubs.length - 1] || null;
+    const currentPercent = chronologicalSubs.reduce((maxP, s) => {
+      if (typeof s.progressPercent === "number" && !Number.isNaN(s.progressPercent)) {
+        return Math.max(maxP, Math.min(100, Math.round(s.progressPercent)));
+      }
+      if (totalTasks > 0 && typeof s.doneCount === "number") {
+        return Math.max(maxP, Math.min(100, Math.round((s.doneCount / totalTasks) * 100)));
+      }
+      return maxP;
+    }, 0);
+
+    const progressTrackerHtml =
+      chronologicalSubs.length > 0 || totalTasks > 0
+        ? `<div class="progress-tracker-card">
+            <div class="progress-tracker-head">
+              <span>📈 Tiến độ làm bài qua từng ngày (${chronologicalSubs.length} lần nộp)</span>
+              <span>${
+                latestSub && totalTasks > 0 && typeof latestSub.doneCount === "number"
+                  ? `${latestSub.doneCount}/${totalTasks} bài (${currentPercent}%)`
+                  : `${currentPercent}%`
+              }</span>
+            </div>
+            <div class="progress-bar-track">
+              <div class="progress-bar-fill" style="width:${currentPercent}%"></div>
+            </div>
+            ${
+              chronologicalSubs.length > 0
+                ? `<div class="daily-steps-grid">
+                    ${chronologicalSubs
+                      .map((s) => {
+                        const dayKey = s.progressDay || (s.submittedAt || "").slice(0, 10);
+                        const pct =
+                          typeof s.progressPercent === "number"
+                            ? Math.round(s.progressPercent)
+                            : totalTasks > 0 && typeof s.doneCount === "number"
+                            ? Math.min(100, Math.round((s.doneCount / totalTasks) * 100))
+                            : null;
+                        const detail =
+                          totalTasks > 0 && typeof s.doneCount === "number"
+                            ? `${s.doneCount}/${totalTasks} (${pct}%)`
+                            : pct !== null
+                            ? `${pct}%`
+                            : `Lần ${s.attempt}`;
+                        return `
+                        <span class="daily-step-pill ${s.isLate ? "is-late" : ""}">
+                          📅 ${escapeHtml(formatShortDate(dayKey))} · Lần ${s.attempt}: <strong>${escapeHtml(detail)}</strong>
+                        </span>`;
+                      })
+                      .join("")}
+                  </div>`
+                : `<div class="field-help">Chưa có lần nộp nào. Mỗi ngày học sinh nộp bài, tiến độ sẽ tự cập nhật tại đây.</div>`
+            }
+          </div>`
+        : "";
+
+    // Gom danh sách các lần nộp theo từng ngày (mới nhất lên trên)
+    const subsByDay = new Map();
+    submissions.forEach((sub) => {
+      const dayKey = sub.progressDay || (sub.submittedAt || "").slice(0, 10) || "khac";
+      if (!subsByDay.has(dayKey)) subsByDay.set(dayKey, []);
+      subsByDay.get(dayKey).push(sub);
+    });
+
+    const submissionsHtml = Array.from(subsByDay.entries())
+      .map(
+        ([dayKey, list]) => `
+        <div class="day-group-header">📅 Ngày ${escapeHtml(formatFullShortDate(dayKey))} (${list.length} lần nộp)</div>
+        ${list.map((sub) => renderSubmissionCard(lesson, sub, chronologicalSubs)).join("")}
+      `
+      )
       .join("");
 
     // Render khu vực Chấm bài & Đánh giá
@@ -1012,23 +1178,60 @@
           </div>
           <div class="hw-box ${hw.text ? "" : "hw-empty"}">
             <div style="white-space:pre-line">${escapeHtml(hw.text || "Chưa giao bài tập")}</div>
-            ${
-              hw.dueDate
-                ? `<div class="hw-due-tag ${dueIsOverdue ? "overdue" : ""}">⏰ Hạn nộp: ${escapeHtml(
-                    formatShortDateTime(hw.dueDate)
-                  )}${dueIsOverdue ? " · Quá hạn" : ""}</div>`
-                : ""
-            }
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              ${
+                hw.dueDate
+                  ? `<div class="hw-due-tag ${dueIsOverdue ? "overdue" : ""}">⏰ Hạn nộp: ${escapeHtml(
+                      formatShortDateTime(hw.dueDate)
+                    )}${dueIsOverdue ? " · Quá hạn" : ""}</div>`
+                  : ""
+              }
+              ${
+                totalTasks > 0
+                  ? `<div class="hw-due-tag">🎯 Mục tiêu: ${totalTasks} bài / câu</div>`
+                  : ""
+              }
+            </div>
           </div>
+
+          ${progressTrackerHtml}
 
           ${
             showSubmitBox
               ? `<div class="submit-card" data-lesson-id="${escapeHtml(lesson.id)}">
                   <div class="submit-card-title">
                     <span>📤 ${
-                      isTeacher ? "Nộp bài thử (Chế độ test Gemini AI)" : "Nộp bài tập về nhà"
+                      isTeacher
+                        ? "Nộp bài thử nhiều lần (Chế độ test Gemini AI)"
+                        : submissions.length > 0
+                        ? `Nộp tiếp tiến độ hôm nay · Lần ${submissions.length + 1}`
+                        : "Nộp bài tập về nhà · Lần 1"
                     }</span>
-                    <span class="field-help">Lần nộp tiếp theo: Lần ${submissions.length + 1}</span>
+                    <span class="field-help">Có thể nộp nhiều lần qua từng ngày</span>
+                  </div>
+                  <div class="submit-progress-inputs">
+                    <div>
+                      <label>📅 Ngày nộp tiến độ</label>
+                      <input type="date" class="hw-progress-day-input" data-lesson-id="${escapeHtml(
+                        lesson.id
+                      )}" value="${escapeHtml(new Date().toISOString().slice(0, 10))}" />
+                    </div>
+                    <div>
+                      <label>${
+                        totalTasks > 0
+                          ? `📈 Đã làm xong mấy câu (trên ${totalTasks} câu)?`
+                          : "📈 Mức độ hoàn thành tích lũy (%)"
+                      }</label>
+                      <input type="number" class="hw-progress-val-input" data-lesson-id="${escapeHtml(
+                        lesson.id
+                      )}" min="0" max="${totalTasks > 0 ? totalTasks : 100}" value="${escapeHtml(
+                        totalTasks > 0
+                          ? latestSub && typeof latestSub.doneCount === "number"
+                            ? latestSub.doneCount
+                            : ""
+                          : currentPercent || ""
+                      )}" placeholder="${totalTasks > 0 ? `VD: ${Math.min(totalTasks, (latestSub?.doneCount || 0) + 3)}/${totalTasks}` : "VD: 40, 75, 100"}" />
+                    </div>
                   </div>
                   <div class="submit-upload-bar">
                     <label class="btn btn-sm btn-outline file-btn-label">
@@ -1064,14 +1267,14 @@
                   }
                   <textarea class="hw-note-input" data-lesson-id="${escapeHtml(
                     lesson.id
-                  )}" rows="2" placeholder="Ghi chú cho giáo viên hoặc gõ đáp án/lời giải của con...">${escapeHtml(
+                  )}" rows="2" placeholder="Hôm nay con làm thêm được những bài nào? Ghi chú hoặc gõ lời giải...">${escapeHtml(
                     ui.pendingNotes[lesson.id] || ""
                   )}</textarea>
                   <div style="margin-top:8px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                    <span class="field-help">Bài nộp sẽ tự động gửi cho giáo viên kiểm tra & duyệt.</span>
+                    <span class="field-help">Mỗi lần nộp sẽ tự lưu lịch sử ngày & gửi cho giáo viên duyệt.</span>
                     <button type="button" class="btn btn-primary btn-sm submit-hw-btn" data-lesson-id="${escapeHtml(
                       lesson.id
-                    )}">📤 Nộp bài tập</button>
+                    )}">📤 Nộp bài · Lần ${submissions.length + 1}</button>
                   </div>
                 </div>`
               : ""
@@ -1122,8 +1325,29 @@
     `;
   }
 
-  function renderSubmissionCard(lesson, sub) {
+  function renderSubmissionCard(lesson, sub, chronologicalSubs = []) {
     const isTeacher = ui.role === "teacher";
+    const totalTasks = Number(lesson.homework?.totalTasks || sub.totalTasks) || 0;
+    const subIndex = chronologicalSubs.findIndex((x) => x.id === sub.id);
+    const prevSub = subIndex > 0 ? chronologicalSubs[subIndex - 1] : null;
+
+    let progressBadge = "";
+    if (totalTasks > 0 && typeof sub.doneCount === "number") {
+      const pct = Math.min(100, Math.round((sub.doneCount / totalTasks) * 100));
+      const delta =
+        prevSub && typeof prevSub.doneCount === "number" ? sub.doneCount - prevSub.doneCount : null;
+      const deltaText = delta !== null && delta > 0 ? ` · +${delta} bài` : "";
+      progressBadge = `<span class="progress-delta-chip">📈 ${sub.doneCount}/${totalTasks} (${pct}%${deltaText})</span>`;
+    } else if (typeof sub.progressPercent === "number") {
+      const delta =
+        prevSub && typeof prevSub.progressPercent === "number"
+          ? Math.round(sub.progressPercent - prevSub.progressPercent)
+          : null;
+      const deltaText = delta !== null && delta > 0 ? ` · +${delta}%` : "";
+      progressBadge = `<span class="progress-delta-chip">📈 Tiến độ: ${Math.round(
+        sub.progressPercent
+      )}%${deltaText}</span>`;
+    }
 
     // Trạng thái duyệt hiển thị với người dùng
     let reviewChip = "";
@@ -1260,6 +1484,7 @@
             <span class="submission-time"> · ${escapeHtml(formatDateTime(sub.submittedAt))}</span>
           </div>
           <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            ${progressBadge}
             ${
               sub.isLate
                 ? `<span class="status-chip late">Nộp muộn</span>`
@@ -1381,6 +1606,8 @@
     if (!lesson) return;
 
     const noteEl = document.querySelector(`.hw-note-input[data-lesson-id="${lessonId}"]`);
+    const dayEl = document.querySelector(`.hw-progress-day-input[data-lesson-id="${lessonId}"]`);
+    const progValEl = document.querySelector(`.hw-progress-val-input[data-lesson-id="${lessonId}"]`);
     const note = (noteEl?.value || "").trim();
     const images = ui.pendingUploadImages[lessonId] || [];
 
@@ -1392,6 +1619,19 @@
     const existing = getSubmissionsForLesson(lessonId);
     const attempt = existing.length + 1;
     const now = new Date();
+    const progressDay = dayEl?.value || now.toISOString().slice(0, 10);
+    const totalTasks = Number(lesson.homework?.totalTasks) || 0;
+    const rawProg = progValEl?.value !== "" && progValEl?.value !== undefined ? Number(progValEl.value) : null;
+
+    let doneCount = null;
+    let progressPercent = null;
+    if (totalTasks > 0 && rawProg !== null && !Number.isNaN(rawProg)) {
+      doneCount = Math.max(0, Math.min(totalTasks, Math.round(rawProg)));
+      progressPercent = Math.round((doneCount / totalTasks) * 100);
+    } else if (rawProg !== null && !Number.isNaN(rawProg)) {
+      progressPercent = Math.max(0, Math.min(100, Math.round(rawProg)));
+    }
+
     const isLate = Boolean(lesson.homework?.dueDate && now > new Date(lesson.homework.dueDate));
     const settings = window.dataStore.state.settings;
     const autoGrade = settings.gemini?.autoGrade !== false;
@@ -1402,6 +1642,10 @@
       attempt,
       studentName: settings.studentFullName || "Học sinh",
       submittedAt: now.toISOString(),
+      progressDay,
+      doneCount,
+      totalTasks: totalTasks || null,
+      progressPercent,
       isLate,
       note,
       images,
@@ -1426,11 +1670,17 @@
 
     // Tạo thông báo nộp bài / nộp muộn gửi cho Giáo viên & Phụ huynh
     const lateDetail = isLate ? formatLateDuration(lesson.homework?.dueDate, now) : "đúng hạn";
+    const progressText =
+      doneCount !== null && totalTasks > 0
+        ? ` · Tiến độ: ${doneCount}/${totalTasks} (${progressPercent}%)`
+        : progressPercent !== null
+        ? ` · Tiến độ: ${progressPercent}%`
+        : "";
     const notifMsg = isLate
-      ? `⚠️ ${submission.studentName} đã nộp bài MUỘN Lần ${attempt} (${lateDetail}) — buổi ${formatFullShortDate(
+      ? `⚠️ ${submission.studentName} đã nộp bài MUỘN Lần ${attempt} (${lateDetail}${progressText}) — buổi ${formatFullShortDate(
           lesson.date
         )} · ${lesson.title}`
-      : `✅ ${submission.studentName} đã nộp bài Lần ${attempt} — buổi ${formatFullShortDate(
+      : `✅ ${submission.studentName} đã nộp bài Lần ${attempt}${progressText} — buổi ${formatFullShortDate(
           lesson.date
         )} · ${lesson.title} (đúng hạn)`;
 
@@ -1646,6 +1896,7 @@
 
     $("lesson-hw-text").value = isEdit ? lessonToEdit.homework?.text || "" : "";
     $("lesson-hw-due").value = isEdit ? lessonToEdit.homework?.dueDate || "" : "";
+    $("lesson-hw-total").value = isEdit && lessonToEdit.homework?.totalTasks ? lessonToEdit.homework.totalTasks : "";
     $("lesson-ai-rubric").value = isEdit ? lessonToEdit.homework?.rubric || "" : "";
 
     ui.modalRubricImages = isEdit ? [...(lessonToEdit.homework?.rubricImages || [])] : [];
@@ -2071,10 +2322,7 @@
     $("add-lesson-btn").addEventListener("click", () => openLessonModal(null));
 
     $("tuition-notify-btn").addEventListener("click", async () => {
-      const monthLessons = getLessonsInMonth(ui.selectedMonth);
-      const billable = monthLessons.filter((l) => l.type !== "extra" && l.attended).length;
-      const price = Number(window.dataStore.state.settings.pricePerLesson) || 0;
-      const total = billable * price;
+      const tuition = calculateMonthTuition(ui.selectedMonth);
       const label = formatMonthLabel(ui.selectedMonth);
 
       const nextSettings = {
@@ -2086,9 +2334,15 @@
       };
       await window.dataStore.saveSettings(nextSettings);
 
-      const msg = `📢 Thông báo học phí ${label}: ${billable} buổi chính thức đã hoàn thành × ${formatVnd(
-        price
-      )} = ${formatVnd(total)}.`;
+      const extraNote =
+        tuition.extras.length > 0
+          ? ` | Điều chỉnh: ${tuition.extras
+              .map((ex) => `${ex.label} (${Number(ex.amount) >= 0 ? "+" : ""}${formatVnd(ex.amount)})`)
+              .join(", ")}`
+          : "";
+      const msg = `📢 Thông báo học phí ${label}: ${tuition.billableLessons.length} buổi × ${formatVnd(
+        tuition.unitPrice
+      )}${extraNote} = ${formatVnd(tuition.totalFee)}.`;
       await window.dataStore.addNotification({
         id: generateId("ntf"),
         lessonId: "",
@@ -2111,6 +2365,130 @@
         sendBrowserNotification("Thông báo học phí tháng", msg);
       }
       showToast(`Đã chốt & gửi thông báo học phí ${label}!`, "success");
+    });
+
+    // 3B. Sửa nhanh Tên học sinh & Lớp môn (Toán 6-12...) ngay trên Header
+    function openQuickClassModal() {
+      const { settings } = window.dataStore.state;
+      $("qc-student-short").value = settings.studentShortName || "";
+      $("qc-student-full").value = settings.studentFullName || "";
+      $("qc-subject").value = settings.subject || "";
+      document.querySelectorAll("#subject-presets .subject-chip").forEach((chip) => {
+        chip.classList.toggle(
+          "active",
+          chip.dataset.subject.toLowerCase() === (settings.subject || "").trim().toLowerCase()
+        );
+      });
+      $("quick-class-modal").classList.remove("hidden");
+    }
+
+    $("quick-edit-class-btn").addEventListener("click", openQuickClassModal);
+
+    $("subject-presets").addEventListener("click", (e) => {
+      const chip = e.target.closest(".subject-chip");
+      if (!chip) return;
+      $("qc-subject").value = chip.dataset.subject;
+      document.querySelectorAll("#subject-presets .subject-chip").forEach((c) => {
+        c.classList.toggle("active", c === chip);
+      });
+    });
+
+    $("quick-class-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const shortName = $("qc-student-short").value.trim() || "My";
+      const fullName = $("qc-student-full").value.trim() || shortName;
+      const subject = $("qc-subject").value.trim() || "Toán 9";
+      await window.dataStore.saveSettings({
+        ...window.dataStore.state.settings,
+        studentShortName: shortName,
+        studentFullName: fullName,
+        subject,
+      });
+      $("quick-class-modal").classList.add("hidden");
+      showToast(`Đã cập nhật: Sổ Lớp Học · ${shortName} (${subject})`, "success");
+    });
+
+    // 3C. Học phí tự tích buổi & tự thêm giá ngay trên Sidebar
+    let priceSaveTimer = null;
+    $("quick-price-input").addEventListener("input", (e) => {
+      const val = Math.max(0, Number(e.target.value) || 0);
+      clearTimeout(priceSaveTimer);
+      priceSaveTimer = setTimeout(async () => {
+        await window.dataStore.saveSettings({
+          ...window.dataStore.state.settings,
+          pricePerLesson: val,
+        });
+      }, 320);
+    });
+
+    $("price-presets").addEventListener("click", async (e) => {
+      const chip = e.target.closest(".price-chip");
+      if (!chip) return;
+      const val = Number(chip.dataset.price) || 0;
+      $("quick-price-input").value = val;
+      await window.dataStore.saveSettings({
+        ...window.dataStore.state.settings,
+        pricePerLesson: val,
+      });
+      showToast(`Đã đặt giá 1 buổi: ${formatVnd(val)}`, "success");
+    });
+
+    $("tuition-lesson-checklist").addEventListener("change", async (e) => {
+      const cb = e.target.closest(".tuition-lesson-cb");
+      if (!cb) return;
+      const ls = window.dataStore.state.lessons.find((l) => l.id === cb.dataset.lessonId);
+      if (!ls) return;
+      const checked = cb.checked;
+      await window.dataStore.saveLesson({
+        ...ls,
+        attended: checked ? true : ls.type !== "extra" ? false : ls.attended,
+        chargeFee: checked,
+      });
+    });
+
+    $("tuition-check-all-btn").addEventListener("click", async () => {
+      const monthLessons = getLessonsInMonth(ui.selectedMonth);
+      if (monthLessons.length === 0) return;
+      const allChecked = monthLessons.every((ls) => isLessonBillable(ls));
+      const targetState = !allChecked;
+      for (const ls of monthLessons) {
+        await window.dataStore.saveLesson({
+          ...ls,
+          attended: targetState ? true : ls.type !== "extra" ? false : ls.attended,
+          chargeFee: targetState,
+        });
+      }
+      showToast(targetState ? "Đã tích tính phí tất cả buổi trong tháng!" : "Đã bỏ tích tất cả buổi trong tháng.");
+    });
+
+    $("add-extra-fee-btn").addEventListener("click", async () => {
+      const label = $("extra-fee-label").value.trim();
+      const amount = Number($("extra-fee-amount").value);
+      if (!label || Number.isNaN(amount) || amount === 0) {
+        showToast("Hãy nhập tên khoản (VD: Tài liệu) và số tiền khác 0.", "error");
+        return;
+      }
+      const prevMap = window.dataStore.state.settings.monthlyExtras || {};
+      const list = Array.isArray(prevMap[ui.selectedMonth]) ? [...prevMap[ui.selectedMonth]] : [];
+      list.push({ id: generateId("ex"), label, amount });
+      await window.dataStore.saveSettings({
+        ...window.dataStore.state.settings,
+        monthlyExtras: { ...prevMap, [ui.selectedMonth]: list },
+      });
+      $("extra-fee-label").value = "";
+      $("extra-fee-amount").value = "";
+      showToast(`Đã thêm khoản "${label}" (${formatVnd(amount)}) vào học phí tháng!`, "success");
+    });
+
+    $("tuition-extras-list").addEventListener("click", async (e) => {
+      const del = e.target.closest(".extra-fee-del");
+      if (!del) return;
+      const prevMap = window.dataStore.state.settings.monthlyExtras || {};
+      const list = (prevMap[ui.selectedMonth] || []).filter((x) => x.id !== del.dataset.extraId);
+      await window.dataStore.saveSettings({
+        ...window.dataStore.state.settings,
+        monthlyExtras: { ...prevMap, [ui.selectedMonth]: list },
+      });
     });
 
     $("settings-open-btn").addEventListener("click", () => openSettingsModal("tab-general"));
@@ -2190,7 +2568,12 @@
       if (attendBtn) {
         const ls = window.dataStore.state.lessons.find((l) => l.id === attendBtn.dataset.lessonId);
         if (ls) {
-          await window.dataStore.saveLesson({ ...ls, attended: !ls.attended });
+          const nextAttended = !ls.attended;
+          await window.dataStore.saveLesson({
+            ...ls,
+            attended: nextAttended,
+            chargeFee: ls.type === "extra" ? Boolean(ls.chargeFee) : nextAttended,
+          });
           showToast(ls.attended ? "Đã bỏ đánh dấu điểm danh." : "Đã điểm danh hoàn thành buổi học!", "success");
         }
         return;
@@ -2468,6 +2851,7 @@
         homework: {
           text: $("lesson-hw-text").value.trim(),
           dueDate: $("lesson-hw-due").value,
+          totalTasks: Math.max(0, Number($("lesson-hw-total").value) || 0),
           rubric: $("lesson-ai-rubric").value.trim(),
           rubricImages: [...ui.modalRubricImages],
         },

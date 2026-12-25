@@ -261,6 +261,7 @@
         alerts: { ...fallback.alerts, ...(incoming.alerts || {}) },
         gemini: { ...fallback.gemini, ...(incoming.gemini || {}) },
         settledMonths: { ...(incoming.settledMonths || {}) },
+        monthlyExtras: { ...(incoming.monthlyExtras || {}) },
       };
     }
 

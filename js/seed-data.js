@@ -41,6 +41,7 @@ window.createSeedData = function createSeedData() {
         demoFallback: true,
       },
       settledMonths: {},
+      monthlyExtras: {},
     },
 
     lessons: [
@@ -75,6 +76,7 @@ window.createSeedData = function createSeedData() {
             "Bài 2: Tìm m để hai vectơ u = (2; m - 1) và v = (3; -6) vuông góc với nhau.\n" +
             "Bài 3: Tính góc giữa hai vectơ a = (1; 2) và b = (3; -1).",
           dueDate: "2026-12-15T21:00",
+          totalTasks: 3,
           rubric:
             "Bài 1 (4đ): AB = (2; 4), AC = (-2; 6), AB·AC = 2(-2) + 4(6) = 20.\n" +
             "Bài 2 (3đ): Điều kiện vuông góc u·v = 0 => 2·3 + (m-1)(-6) = 0 => 6 - 6m + 6 = 0 => m = 2.\n" +
@@ -118,6 +120,7 @@ window.createSeedData = function createSeedData() {
         homework: {
           text: "Hoàn thành phiếu bài tập Dạng 2 (câu 1–6) và Dạng 3 toán thực tế tính công của lực (câu 7–8).",
           dueDate: "2026-12-11T21:00",
+          totalTasks: 8,
           rubric:
             "Câu 1–6: Áp dụng đúng công thức x1*x2 + y1*y2. Câu 7: A = F·d·cos(alpha), lưu ý đổi đơn vị sang mét và Jun.",
           rubricImages: [],
@@ -158,6 +161,7 @@ window.createSeedData = function createSeedData() {
         homework: {
           text: "Làm bài 1–10 phần trắc nghiệm và 2 bài tự luận tính tích vô hướng trong tam giác vuông ABC vuông tại A.",
           dueDate: "2026-12-08T21:00",
+          totalTasks: 12,
           rubric:
             "Trắc nghiệm 10 câu (6đ), Tự luận 2 câu (4đ): chú ý xác định đúng góc giữa BA và BC là góc B, còn giữa AB và BC là 180° - B.",
           rubricImages: [],
@@ -349,6 +353,10 @@ window.createSeedData = function createSeedData() {
         attempt: 1,
         studentName: "Phạm Hoàng My",
         submittedAt: "2026-12-06T23:30:07",
+        progressDay: "2026-12-06",
+        doneCount: 9,
+        totalTasks: 12,
+        progressPercent: 75,
         isLate: false,
         note: "Con nộp phần trắc nghiệm câu 1–10 và câu 1 tự luận trước ạ.",
         images: [],
@@ -391,6 +399,10 @@ window.createSeedData = function createSeedData() {
         attempt: 2,
         studentName: "Phạm Hoàng My",
         submittedAt: "2026-12-10T21:58:04",
+        progressDay: "2026-12-10",
+        doneCount: 12,
+        totalTasks: 12,
+        progressPercent: 100,
         isLate: true,
         note: "Con đã sửa lại góc (AB, BC) ở câu 2 tự luận: AB·BC = -BA·BC = -a·c·cos(B) ạ.",
         images: [],
