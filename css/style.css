@@ -2781,3 +2781,158 @@ textarea {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============ UP TỆP TRỰC TIẾP (TÀI LIỆU & ĐỀ BÀI) + XEM PDF ============ */
+.quick-upload-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px dashed var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.77rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.quick-upload-pill:hover {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.direct-files-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.file-chip-wrap {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  overflow: hidden;
+  max-width: 100%;
+  transition: border-color 0.14s ease;
+}
+.file-chip-wrap:hover {
+  border-color: var(--accent);
+}
+
+.file-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  max-width: 260px;
+  text-align: left;
+}
+.file-chip-btn:hover {
+  color: var(--accent);
+}
+.file-chip-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-chip-size {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.file-chip-del {
+  border: none;
+  border-left: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  padding: 6px 8px;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.file-chip-del:hover {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.direct-files-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.direct-file-dropbox {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.direct-file-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.79rem;
+  font-weight: 700;
+  color: var(--text-heading);
+  flex-wrap: wrap;
+}
+
+.modal-files-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.modal-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.76rem;
+}
+.modal-file-row-name {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.pdf-viewer-stage {
+  flex: 1;
+  background: #22262e;
+  display: flex;
+}
+#pdf-viewer-frame {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #ffffff;
+}
+
+@media (max-width: 680px) {
+  .direct-files-modal-grid {
+    grid-template-columns: 1fr;
+  }
+}
