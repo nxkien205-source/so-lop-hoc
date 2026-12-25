@@ -475,8 +475,8 @@
 
         <div class="form-row-2">
           <div class="form-group">
-            <label for="lesson-doc-url">Link tài liệu</label>
-            <input type="url" id="lesson-doc-url" placeholder="https://drive.google.com/..." />
+            <label for="lesson-doc-url">Link tài liệu (tùy chọn)</label>
+            <input type="url" id="lesson-doc-url" placeholder="Để trống nếu tải tệp trực tiếp bên dưới" />
           </div>
           <div class="form-group">
             <label for="lesson-class-url">Link lớp học (Meet/Zoom)</label>
@@ -490,10 +490,37 @@
             <input type="url" id="lesson-video-url" placeholder="Để trống nếu chưa cập nhật" />
           </div>
           <div class="form-group">
-            <label for="lesson-problem-url">Link đề bài</label>
-            <input type="url" id="lesson-problem-url" placeholder="https://..." />
+            <label for="lesson-problem-url">Link đề bài (tùy chọn)</label>
+            <input type="url" id="lesson-problem-url" placeholder="Để trống nếu tải tệp đề trực tiếp bên dưới" />
           </div>
         </div>
+
+        <div class="direct-files-modal-grid">
+          <div class="direct-file-dropbox">
+            <div class="direct-file-box-head">
+              <span>📄 Tệp Tài liệu buổi học (PDF, Word, Ảnh...)</span>
+              <label class="btn btn-sm btn-outline file-btn-label">
+                + Tải tệp lên
+                <input type="file" id="lesson-doc-files-input" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,image/*" multiple hidden />
+              </label>
+            </div>
+            <div id="modal-doc-files-list" class="modal-files-list"></div>
+          </div>
+
+          <div class="direct-file-dropbox">
+            <div class="direct-file-box-head">
+              <span>📌 Tệp Đề bài (PDF, Word, Ảnh...)</span>
+              <label class="btn btn-sm btn-outline file-btn-label">
+                + Tải tệp đề
+                <input type="file" id="lesson-problem-files-input" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,image/*" multiple hidden />
+              </label>
+            </div>
+            <div id="modal-problem-files-list" class="modal-files-list"></div>
+          </div>
+        </div>
+        <p class="field-help" style="margin:-6px 0 10px;">
+          Hỗ trợ up thẳng tối đa <strong>8 MB / tệp</strong> lên Cloud Firebase miễn phí (không cần Google Drive).
+        </p>
 
         <hr class="modal-divider" />
         <div class="section-sub-heading">📝 Bài tập về nhà & Chuẩn chấm Gemini AI</div>
@@ -836,12 +863,13 @@
     </div>
   </div>
 
-  <!-- ================= LIGHTBOX XEM ẢNH BÀI LÀM ================= -->
+  <!-- ================= LIGHTBOX XEM ẢNH BÀI LÀM / TÀI LIỆU ================= -->
   <div id="lightbox-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Xem ảnh bài làm">
     <div class="lightbox-shell">
       <div class="lightbox-toolbar">
         <span id="lightbox-caption">Ảnh bài làm</span>
         <div class="lightbox-actions">
+          <button type="button" id="lightbox-download-btn" class="btn btn-sm btn-outline-light">⬇️ Tải về</button>
           <button type="button" id="lightbox-rotate-btn" class="btn btn-sm btn-outline-light">↻ Xoay 90°</button>
           <button type="button" id="lightbox-zoom-btn" class="btn btn-sm btn-outline-light">🔍 Phóng to</button>
           <button type="button" id="lightbox-close-btn" class="btn btn-sm btn-outline-light modal-close" data-close="lightbox-modal">✕ Đóng</button>
@@ -849,6 +877,23 @@
       </div>
       <div class="lightbox-stage">
         <img id="lightbox-img" src="" alt="Ảnh phóng to" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL XEM TRƯỚC PDF TRỰC TIẾP ================= -->
+  <div id="pdf-viewer-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Xem trước tệp PDF">
+    <div class="lightbox-shell">
+      <div class="lightbox-toolbar">
+        <span id="pdf-viewer-title">Tài liệu PDF</span>
+        <div class="lightbox-actions">
+          <button type="button" id="pdf-open-newtab-btn" class="btn btn-sm btn-outline-light">↗️ Mở tab mới</button>
+          <button type="button" id="pdf-download-btn" class="btn btn-sm btn-outline-light">⬇️ Tải về</button>
+          <button type="button" id="pdf-close-btn" class="btn btn-sm btn-outline-light modal-close" data-close="pdf-viewer-modal">✕ Đóng</button>
+        </div>
+      </div>
+      <div class="pdf-viewer-stage">
+        <iframe id="pdf-viewer-frame" title="Xem tài liệu PDF"></iframe>
       </div>
     </div>
   </div>
