@@ -1,0 +1,20 @@
+{
+  "name": "Sổ Lớp Học · Theo Dõi Học Tập & Chấm Bài AI",
+  "short_name": "Sổ Lớp Học",
+  "description": "Ứng dụng sổ nhật ký lớp học cho Giáo viên, Phụ huynh và Học sinh với thông báo nộp bài và chấm bài tự động Gemini AI.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f1e4",
+  "theme_color": "#21615c",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="classic" data-paper="lined">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sổ Lớp Học · Nhật Ký Gia Sư & Chấm Bài AI</title>
+  <meta name="theme-color" id="meta-theme-color" content="#21615c" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Sổ Lớp Học" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Lora:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/themes.css" />
+</head>
+<body>
+  <!-- Lớp hiệu ứng trang trí nhẹ theo chủ đề (Noel, Tết, Cung hoàng đạo) -->
+  <div id="theme-fx-layer" class="theme-fx-layer" aria-hidden="true"></div>
+
+  <!-- ================= MÀN HÌNH ĐĂNG NHẬP ================= -->
+  <div id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="login-brand-row">
+          <h1 class="serif-title">Sổ Lớp Học</h1>
+          <div style="display:flex; gap:6px;">
+            <button type="button" id="login-install-btn" class="icon-pill-btn" title="Cài ứng dụng lên điện thoại">
+              <span aria-hidden="true">📲</span>
+            </button>
+            <button type="button" id="login-theme-btn" class="icon-pill-btn" title="Đổi giao diện (Lễ hội, Cung hoàng đạo...)">
+              <span aria-hidden="true">🎨</span>
+            </button>
+          </div>
+        </div>
+        <p id="login-subtitle" class="login-subtitle">Chọn vai trò và nhập mật khẩu để vào lớp học của My.</p>
+      </div>
+
+      <form id="login-form" class="login-form">
+        <div class="role-selector" role="radiogroup" aria-label="Chọn vai trò đăng nhập">
+          <button type="button" class="role-btn active" data-role="teacher">Giáo viên</button>
+          <button type="button" class="role-btn" data-role="parent">Phụ huynh</button>
+          <button type="button" class="role-btn" data-role="student">Học sinh</button>
+        </div>
+
+        <div class="form-group">
+          <label for="login-password">Mật khẩu</label>
+          <div class="input-with-action">
+            <input
+              type="password"
+              id="login-password"
+              placeholder="Nhập mật khẩu"
+              autocomplete="current-password"
+              required
+            />
+            <button type="button" id="toggle-login-pw" class="input-eye-btn" title="Hiện/ẩn mật khẩu">👁️</button>
+          </div>
+          <p id="login-error" class="form-error hidden"></p>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="remember-login" checked />
+          <span>Ghi nhớ đăng nhập trên thiết bị này</span>
+        </label>
+
+        <button type="submit" class="btn btn-primary btn-full btn-lg">Vào lớp học</button>
+
+        <div class="login-demo-hint" id="login-demo-hint">
+          <span>Mật khẩu mặc định:</span>
+          <button type="button" class="quick-fill-btn" data-role="teacher" data-pw="gv123">GV: <code>gv123</code></button>
+          <button type="button" class="quick-fill-btn" data-role="parent" data-pw="ph123">PH: <code>ph123</code></button>
+          <button type="button" class="quick-fill-btn" data-role="student" data-pw="hs123">HS: <code>hs123</code></button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= ỨNG DỤNG CHÍNH ================= -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- HEADER -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="brand-block">
+          <h1 id="header-title" class="serif-title header-title">Sổ Lớp Học · My</h1>
+          <div class="header-meta-row">
+            <span id="header-subject" class="header-subject">Toán 9</span>
+            <span id="sync-status-pill" class="sync-pill sync-local" title="Trạng thái lưu trữ dữ liệu">
+              <span class="sync-dot"></span>
+              <span id="sync-status-text">Cục bộ</span>
+            </span>
+            <span id="ai-status-pill" class="sync-pill ai-pill hidden" title="Trạng thái Gemini AI">
+              ✨ Gemini AI
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <button type="button" id="install-app-btn" class="header-pill-btn install-pill-btn" title="Cài Sổ Lớp Học thành ứng dụng trên điện thoại để nhận thông báo tiện hơn">
+          <span>📲</span>
+          <span class="hide-sm">Cài App</span>
+        </button>
+
+        <button type="button" id="theme-toggle-btn" class="header-pill-btn" title="Đổi giao diện: Giáng Sinh, Tết, Lễ VN, 12 Cung Hoàng Đạo">
+          <span>🎨</span>
+          <span class="hide-sm">Giao diện</span>
+        </button>
+
+        <button type="button" id="notif-toggle-btn" class="header-pill-btn">
+          <span>🔔</span>
+          <span class="hide-xs">Thông báo</span>
+          <span id="notif-badge" class="badge-count hidden">0</span>
+        </button>
+
+        <div class="mascot-avatar" id="header-avatar" title="Biểu tượng giao diện hiện tại">🐥</div>
+
+        <span id="role-badge" class="role-badge">Giáo viên</span>
+
+        <button type="button" id="logout-btn" class="logout-link">Đăng xuất</button>
+      </div>
+    </header>
+
+    <!-- BODY LAYOUT -->
+    <div class="app-body">
+      <!-- SIDEBAR TRÁI -->
+      <aside class="sidebar">
+        <!-- Danh sách tháng học -->
+        <section class="sidebar-section">
+          <div class="sidebar-heading">Tháng học</div>
+          <nav id="month-list" class="month-list" aria-label="Danh sách tháng học"></nav>
+          <button type="button" id="add-lesson-btn" class="btn-dashed-add teacher-only">
+            + Thêm buổi học
+          </button>
+        </section>
+
+        <!-- Tổng quan tháng -->
+        <section class="sidebar-card">
+          <div class="card-title">Tổng quan tháng</div>
+          <div id="month-avg-score" class="overview-score">—</div>
+          <div id="month-eval-label" class="overview-sub">Chưa có dữ liệu đánh giá</div>
+          <ul class="overview-stats">
+            <li><span id="stat-total-lessons">0</span> buổi học trong tháng</li>
+            <li>Buổi chính thức: <strong id="stat-official-lessons">0</strong></li>
+            <li>Buổi BT bổ trợ: <strong id="stat-extra-lessons">0</strong></li>
+            <li>Buổi tính phí (đã hoàn thành): <strong id="stat-billable-lessons">0</strong></li>
+          </ul>
+          <div id="pending-ai-box" class="pending-ai-banner hidden teacher-only">
+            ✨ Có <strong id="pending-ai-count">0</strong> bài AI chấm xong chờ duyệt
+          </div>
+          <div id="missing-hw-sidebar-box" class="missing-hw-banner hidden">
+            ⚠️ Có <strong id="missing-hw-count">0</strong> bài tập quá hạn chưa nộp
+          </div>
+        </section>
+
+        <!-- Học phí tháng -->
+        <section class="sidebar-card">
+          <div class="card-title">Học phí tháng</div>
+          <div id="tuition-amount" class="tuition-amount">0 đ</div>
+          <div id="tuition-status" class="tuition-status">Chưa chốt học phí</div>
+          <button type="button" id="tuition-notify-btn" class="btn btn-outline btn-full teacher-only">
+            📢 Thông báo học phí tháng
+          </button>
+        </section>
+
+        <!-- Thẻ gợi ý cài App cho Phụ huynh -->
+        <section id="parent-app-card" class="sidebar-card parent-app-card hidden">
+          <div class="card-title">📲 Theo dõi trên điện thoại</div>
+          <p class="parent-app-desc">
+            Cài <strong>Sổ Lớp Học</strong> thành ứng dụng để nhận cảnh báo ngay khi con nộp bài, nộp muộn hoặc chưa làm BTVN.
+          </p>
+          <button type="button" id="parent-install-cta-btn" class="btn btn-primary btn-sm btn-full">
+            📲 Cài App & Bật thông báo
+          </button>
+        </section>
+
+        <!-- Nút cài đặt lớp học -->
+        <button type="button" id="settings-open-btn" class="btn btn-outline btn-full sidebar-settings-btn teacher-only">
+          ⚙️ Cài đặt lớp học
+        </button>
+      </aside>
+
+      <!-- KHU VỰC CUỐN SỔ 2 TRANG -->
+      <main class="book-stage">
+        <!-- Thanh theo dõi & cảnh báo bài tập (nổi bật cho Phụ huynh & Giáo viên) -->
+        <section id="homework-alert-bar" class="homework-alert-bar hidden" aria-label="Tình trạng bài tập về nhà">
+          <!-- JS render tự động -->
+        </section>
+
+        <!-- Điều hướng trên -->
+        <div class="book-nav" id="book-nav-top">
+          <button type="button" class="btn btn-nav prev-spread-btn">‹ Trang trước</button>
+          <div class="spread-picker-wrap">
+            <select class="spread-select" aria-label="Chọn trang buổi học"></select>
+            <span class="spread-total-label">/ 0 buổi</span>
+          </div>
+          <button type="button" class="btn btn-nav next-spread-btn">Sau trang ›</button>
+        </div>
+
+        <!-- Cuốn sổ mở 2 trang -->
+        <div class="notebook-shell" id="notebook-shell">
+          <div class="notebook-spread" id="notebook-spread">
+            <!-- JS sẽ render 2 trang buổi học vào đây -->
+          </div>
+        </div>
+
+        <!-- Điều hướng dưới -->
+        <div class="book-nav" id="book-nav-bottom">
+          <button type="button" class="btn btn-nav prev-spread-btn">‹ Trang trước</button>
+          <div class="spread-picker-wrap">
+            <select class="spread-select" aria-label="Chọn trang buổi học"></select>
+            <span class="spread-total-label">/ 0 buổi</span>
+          </div>
+          <button type="button" class="btn btn-nav next-spread-btn">Sau trang ›</button>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- ================= POPOVER ĐỔI MÀU / THEME STUDIO (24 GIAO DIỆN) ================= -->
+  <div id="theme-popover" class="theme-popover hidden" role="dialog" aria-label="Tùy chỉnh màu sắc giao diện">
+    <div class="popover-header">
+      <div>
+        <h3>🎨 Kho Giao Diện (24 chủ đề)</h3>
+        <p id="active-theme-caption">Đang dùng: Giấy cổ điển</p>
+      </div>
+      <button type="button" id="theme-close-btn" class="close-x-btn" aria-label="Đóng">✕</button>
+    </div>
+
+    <div class="theme-group-tabs" id="theme-group-tabs" role="tablist">
+      <button type="button" class="theme-group-tab active" data-group="basic">Cơ bản (6)</button>
+      <button type="button" class="theme-group-tab" data-group="festival">🎉 Lễ hội VN (6)</button>
+      <button type="button" class="theme-group-tab" data-group="zodiac">♈ 12 Cung</button>
+    </div>
+
+    <div class="popover-section">
+      <div class="theme-preset-grid" id="theme-preset-grid">
+        <!-- JS render theo nhóm từ THEME_CATALOG -->
+      </div>
+    </div>
+
+    <div class="popover-section">
+      <label class="checkbox-row toggle-box" style="font-size:0.8rem;">
+        <input type="checkbox" id="theme-fx-toggle" checked />
+        <span>✨ Bật hiệu ứng nền (tuyết Noel, hoa Tết, sao trời)</span>
+      </label>
+    </div>
+
+    <div class="popover-section">
+      <div class="popover-label">Màu chủ đạo tùy chỉnh</div>
+      <div class="custom-accent-row">
+        <label class="color-picker-pill">
+          <input type="color" id="custom-accent-input" value="#21615c" />
+          <span id="custom-accent-hex">#21615C</span>
+        </label>
+        <button type="button" id="reset-accent-btn" class="btn btn-sm btn-outline">Mặc định</button>
+      </div>
+    </div>
+
+    <div class="popover-section">
+      <div class="popover-label">Kiểu nền giấy</div>
+      <div class="paper-pattern-grid" id="paper-pattern-grid">
+        <button type="button" class="pattern-btn active" data-paper="lined">Kẻ ngang</button>
+        <button type="button" class="pattern-btn" data-paper="dotted">Chấm bi</button>
+        <button type="button" class="pattern-btn" data-paper="grid">Ô ly</button>
+        <button type="button" class="pattern-btn" data-paper="plain">Giấy trơn</button>
+      </div>
+    </div>
+
+    <div class="popover-footer teacher-only" id="theme-save-class-row">
+      <button type="button" id="save-class-theme-btn" class="btn btn-sm btn-primary btn-full">
+        Áp dụng giao diện này làm mặc định cho cả lớp
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= PANEL THÔNG BÁO (SLIDE-OVER) ================= -->
+  <div id="notif-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="notif-drawer" class="notif-drawer hidden" aria-label="Bảng thông báo">
+    <div class="drawer-header">
+      <div>
+        <h2>Thông báo</h2>
+        <span id="notif-role-scope" class="field-help">Cập nhật tự động cho Giáo viên & Phụ huynh</span>
+      </div>
+      <div class="drawer-header-actions">
+        <button type="button" id="mark-all-read-btn" class="text-link-btn">Đã đọc hết</button>
+        <button type="button" id="notif-close-btn" class="text-link-btn">Đóng</button>
+      </div>
+    </div>
+
+    <div class="notif-push-box">
+      <button type="button" id="enable-push-btn" class="btn btn-primary btn-full">
+        📲 Bật thông báo trên thiết bị này
+      </button>
+      <div class="notif-push-subrow">
+        <button type="button" id="drawer-install-app-btn" class="btn btn-sm btn-outline btn-full">
+          📱 Cài App lên màn hình chính (Tiện cho Phụ huynh)
+        </button>
+      </div>
+      <p id="push-status-text" class="push-status-note hidden"></p>
+    </div>
+
+    <!-- Bộ lọc thông báo -->
+    <div class="notif-filter-bar" id="notif-filter-bar">
+      <button type="button" class="notif-filter-chip active" data-filter="all">Tất cả</button>
+      <button type="button" class="notif-filter-chip" data-filter="submit">Nộp bài</button>
+      <button type="button" class="notif-filter-chip" data-filter="alert">⚠️ Muộn / Chưa nộp</button>
+      <button type="button" class="notif-filter-chip" data-filter="other">Điểm & Học phí</button>
+    </div>
+
+    <div id="notif-list" class="notif-list">
+      <!-- JS render danh sách thông báo -->
+    </div>
+  </aside>
+
+  <!-- ================= MODAL CÀI APP LÊN ĐIỆN THOẠI CHO PHỤ HUYNH ================= -->
+  <div id="install-app-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="install-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="install-modal-title" class="serif-title">📲 Cài App Sổ Lớp Học lên điện thoại</h2>
+        <button type="button" class="close-x-btn modal-close" data-close="install-app-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="info-callout">
+          Cài <strong>Sổ Lớp Học</strong> thành ứng dụng giúp <strong>Phụ huynh & Giáo viên</strong> mở nhanh 1 chạm như App thật, theo dõi ngay khi con chưa nộp bài hoặc nộp bài muộn.
+        </div>
+
+        <div id="native-install-box" class="install-action-box hidden">
+          <button type="button" id="trigger-native-install-btn" class="btn btn-primary btn-full btn-lg">
+            ⬇️ Cài đặt ứng dụng ngay vào thiết bị này
+          </button>
+        </div>
+
+        <div id="already-installed-box" class="install-action-box hidden">
+          <div class="status-chip approved" style="padding:8px 12px; font-size:0.84rem;">
+            ✅ Bạn đang mở bằng ứng dụng Sổ Lớp Học đã cài đặt!
+          </div>
+        </div>
+
+        <div class="install-guide-grid">
+          <div class="guide-card">
+            <h4>🤖 Trên điện thoại Android (Chrome)</h4>
+            <ol>
+              <li>Mở đường link web bằng <strong>Google Chrome</strong>.</li>
+              <li>Bấm dấu <strong>⋮ (3 chấm)</strong> ở góc trên bên phải.</li>
+              <li>Chọn <strong>"Cài đặt ứng dụng"</strong> hoặc <strong>"Thêm vào màn hình chính"</strong>.</li>
+            </ol>
+          </div>
+          <div class="guide-card">
+            <h4>🍎 Trên iPhone / iPad (Safari)</h4>
+            <ol>
+              <li>Mở đường link web bằng trình duyệt <strong>Safari</strong>.</li>
+              <li>Bấm nút <strong>Chia sẻ (biểu tượng vuông mũi tên lên ⬆️)</strong> ở thanh dưới.</li>
+              <li>Chọn <strong>"Thêm vào MH chính" (Add to Home Screen)</strong> → bấm <strong>Thêm</strong>.</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="guide-card ntfy-guide-card">
+          <h4>🔔 Nhận thông báo rung điện thoại kể cả khi đã TẮT App (Cho Phụ huynh)</h4>
+          <p id="install-ntfy-status" class="field-help" style="margin:4px 0 8px;">
+            Giáo viên có thể kết nối 1 kênh <strong>ntfy</strong> miễn phí (trên App Store / CH Play) hoặc <strong>Telegram</strong> trong mục <em>Cài đặt lớp học → App & Thông báo PH</em>.
+          </p>
+          <div id="install-ntfy-topic-box" class="hidden">
+            <div class="topic-copy-row">
+              <span>Kênh nhận thông báo của lớp:</span>
+              <code id="install-ntfy-topic-code"></code>
+              <button type="button" id="copy-ntfy-topic-btn" class="btn btn-sm btn-outline">Sao chép</button>
+            </div>
+            <p class="field-help" style="margin:6px 0 0;">
+              Phụ huynh tải app <strong>ntfy</strong> (miễn phí, không cần tạo tài khoản) → bấm <strong>+</strong> → dán tên kênh trên là nhận báo ngay lập tức khi con nộp bài, nộp muộn hoặc quá hạn chưa nộp!
+            </p>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline teacher-only" id="open-alerts-settings-from-install">⚙️ Cấu hình đẩy thông báo</button>
+          <button type="button" class="btn btn-primary modal-close" data-close="install-app-modal">Đã hiểu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL THÊM / SỬA BUỔI HỌC ================= -->
+  <div id="lesson-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="lesson-modal-title">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="lesson-modal-title" class="serif-title">Thêm buổi học mới</h2>
+        <button type="button" class="close-x-btn modal-close" data-close="lesson-modal">✕</button>
+      </div>
+      <form id="lesson-form" class="modal-body">
+        <input type="hidden" id="lesson-id" />
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="lesson-title">Tiêu đề buổi học *</label>
+            <input type="text" id="lesson-title" placeholder="VD: BÀI 12. ÔN TẬP HÌNH HỌC TỌA ĐỘ" required />
+          </div>
+          <div class="form-group">
+            <label for="lesson-type">Loại buổi học</label>
+            <select id="lesson-type">
+              <option value="official">Chính thức (tính phí)</option>
+              <option value="extra">BT bổ trợ (không tính phí)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="lesson-date">Ngày học *</label>
+            <input type="date" id="lesson-date" required />
+          </div>
+          <div class="form-group">
+            <label for="lesson-time">Khung giờ</label>
+            <input type="text" id="lesson-time" placeholder="19:30–21:30" value="19:30–21:30" />
+          </div>
+          <div class="form-group">
+            <label for="lesson-mode">Hình thức</label>
+            <select id="lesson-mode">
+              <option value="Online">Online</option>
+              <option value="Offline">Offline</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="lesson-content">Mục tiêu & nội dung học</label>
+          <textarea id="lesson-content" rows="5" placeholder="A. ÔN KIẾN THỨC (15 phút)...&#10;B. PHÂN LOẠI VÀ PHƯƠNG PHÁP GIẢI..."></textarea>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="lesson-doc-url">Link tài liệu</label>
+            <input type="url" id="lesson-doc-url" placeholder="https://drive.google.com/..." />
+          </div>
+          <div class="form-group">
+            <label for="lesson-class-url">Link lớp học (Meet/Zoom)</label>
+            <input type="url" id="lesson-class-url" placeholder="https://meet.google.com/..." />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="lesson-video-url">Link video buổi học</label>
+            <input type="url" id="lesson-video-url" placeholder="Để trống nếu chưa cập nhật" />
+          </div>
+          <div class="form-group">
+            <label for="lesson-problem-url">Link đề bài</label>
+            <input type="url" id="lesson-problem-url" placeholder="https://..." />
+          </div>
+        </div>
+
+        <hr class="modal-divider" />
+        <div class="section-sub-heading">📝 Bài tập về nhà & Chuẩn chấm Gemini AI</div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="lesson-hw-text">Nội dung bài tập về nhà</label>
+            <textarea id="lesson-hw-text" rows="3" placeholder="VD: Làm bài 1 đến bài 5 trang 24, chụp ảnh vở nộp trước thứ 6..."></textarea>
+          </div>
+          <div class="form-group">
+            <label for="lesson-hw-due">Hạn nộp bài</label>
+            <input type="datetime-local" id="lesson-hw-due" />
+            <small class="field-help">Hệ thống tự báo cho Phụ huynh & Giáo viên nếu học sinh nộp muộn hoặc quá hạn chưa nộp.</small>
+          </div>
+        </div>
+
+        <div class="form-group ai-rubric-box">
+          <label for="lesson-ai-rubric">✨ Đề bài / Đáp án mẫu / Tiêu chí chấm cho Gemini AI (Chỉ giáo viên thấy)</label>
+          <textarea
+            id="lesson-ai-rubric"
+            rows="3"
+            placeholder="Dán nội dung đề bài, đáp số từng câu hoặc biểu điểm để Gemini chấm chính xác nhất (có thể để trống, Gemini vẫn tự đọc đề và giải kiểm chứng)."
+          ></textarea>
+          <div class="rubric-upload-row">
+            <label class="btn btn-sm btn-outline file-btn-label">
+              📎 Đính kèm ảnh đề / đáp án mẫu
+              <input type="file" id="lesson-rubric-images" accept="image/*" multiple hidden />
+            </label>
+            <span id="rubric-images-count" class="field-help">Chưa có ảnh đáp án</span>
+          </div>
+          <div id="rubric-images-preview" class="thumb-strip"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline modal-close" data-close="lesson-modal">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu buổi học</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL CÀI ĐẶT LỚP HỌC (4 TABS) ================= -->
+  <div id="settings-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="settings-modal-title" class="serif-title">Cài đặt lớp học</h2>
+        <button type="button" class="close-x-btn modal-close" data-close="settings-modal">✕</button>
+      </div>
+
+      <div class="modal-tabs" role="tablist">
+        <button type="button" class="modal-tab active" data-tab="tab-general">Chung & Học phí</button>
+        <button type="button" class="modal-tab" data-tab="tab-alerts">📲 App & Thông báo PH</button>
+        <button type="button" class="modal-tab" data-tab="tab-gemini">✨ Gemini AI</button>
+        <button type="button" class="modal-tab" data-tab="tab-cloud">☁️ Cloud Firebase</button>
+      </div>
+
+      <form id="settings-form" class="modal-body">
+        <!-- TAB 1: CHUNG & PHÂN QUYỀN -->
+        <div id="tab-general" class="tab-panel active">
+          <div class="form-row-3">
+            <div class="form-group">
+              <label for="set-student-short">Tên ngắn trên tiêu đề</label>
+              <input type="text" id="set-student-short" placeholder="My" />
+            </div>
+            <div class="form-group">
+              <label for="set-student-full">Họ tên học sinh</label>
+              <input type="text" id="set-student-full" placeholder="Phạm Hoàng My" />
+            </div>
+            <div class="form-group">
+              <label for="set-subject">Môn học / Lớp</label>
+              <input type="text" id="set-subject" placeholder="Toán 9" />
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <div class="form-group">
+              <label for="set-pw-teacher">Mật khẩu Giáo viên</label>
+              <input type="text" id="set-pw-teacher" required />
+            </div>
+            <div class="form-group">
+              <label for="set-pw-parent">Mật khẩu Phụ huynh</label>
+              <input type="text" id="set-pw-parent" required />
+            </div>
+            <div class="form-group">
+              <label for="set-pw-student">Mật khẩu Học sinh</label>
+              <input type="text" id="set-pw-student" required />
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="set-teacher-name">Tên hiển thị của Giáo viên (khi bình luận)</label>
+              <input type="text" id="set-teacher-name" placeholder="Giáo viên" />
+            </div>
+            <div class="form-group">
+              <label for="set-parent-name">Tên hiển thị của Phụ huynh (khi bình luận)</label>
+              <input type="text" id="set-parent-name" placeholder="Phụ huynh" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="set-price-per-lesson">Giá 1 buổi học chính thức (VNĐ)</label>
+            <input type="number" id="set-price-per-lesson" min="0" step="10000" placeholder="200000" />
+          </div>
+
+          <hr class="modal-divider" />
+          <div class="reminder-box">
+            <h4>Nhắc hạn nộp bài tự động cho Phụ huynh & Học sinh</h4>
+            <p>
+              Hệ thống tự động kiểm tra những bài tập sắp hết hạn hoặc quá hạn mà học sinh chưa nộp để cảnh báo tới <strong>Phụ huynh, Giáo viên và Học sinh</strong> (trong chuông, trên App điện thoại và kênh ntfy/Telegram nếu đã bật).
+            </p>
+            <button type="button" id="run-reminder-now-btn" class="btn btn-outline">
+              🔔 Chạy kiểm tra & nhắc hạn ngay
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 2: APP & THÔNG BÁO PHỤ HUYNH / GIÁO VIÊN -->
+        <div id="tab-alerts" class="tab-panel hidden">
+          <div class="info-callout">
+            <strong>Tự động báo cho Giáo viên & Phụ huynh:</strong> Khi học sinh nộp bài đúng hạn, <strong>nộp bài muộn</strong> hoặc <strong>chưa nộp bài quá hạn</strong>, hệ thống vừa báo trong App Sổ Lớp Học vừa có thể đẩy thông báo thẳng về điện thoại Phụ huynh & Giáo viên kể cả khi tắt màn hình.
+          </div>
+
+          <div class="form-group">
+            <label>Sự kiện tự động gửi cảnh báo cho Giáo viên & Phụ huynh</label>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <label class="checkbox-row toggle-box">
+                <input type="checkbox" id="set-alert-submit" checked />
+                <span>✅ Báo ngay khi học sinh nộp bài tập (đúng hạn)</span>
+              </label>
+              <label class="checkbox-row toggle-box">
+                <input type="checkbox" id="set-alert-late" checked />
+                <span>⚠️ Báo khẩn cấp khi học sinh <strong>nộp bài muộn</strong> (kèm thời gian trễ)</span>
+              </label>
+              <label class="checkbox-row toggle-box">
+                <input type="checkbox" id="set-alert-overdue" checked />
+                <span>⏰ Tự động kiểm tra & cảnh báo bài tập <strong>chưa nộp / quá hạn</strong> khi mở App</span>
+              </label>
+            </div>
+          </div>
+
+          <hr class="modal-divider" />
+          <div class="section-sub-heading">📱 Kênh 1 (Khuyên dùng · Miễn phí 1 phút): Đẩy về App ntfy trên điện thoại</div>
+          <div class="form-group">
+            <label for="set-ntfy-topic">Tên kênh nhận thông báo (ntfy Topic bí mật)</label>
+            <div class="custom-accent-row">
+              <input type="text" id="set-ntfy-topic" placeholder="VD: solophoc-my-toan9-8392" />
+              <button type="button" id="gen-ntfy-topic-btn" class="btn btn-sm btn-outline" style="white-space:nowrap;">🎲 Tạo mã kênh</button>
+            </div>
+            <small class="field-help">
+              Phụ huynh & Giáo viên tải app <strong>ntfy</strong> miễn phí trên App Store / CH Play (không cần đăng ký tài khoản), bấm <strong>+</strong> và nhập đúng tên kênh này để nhận thông báo rung ngay lập tức kể cả khi tắt web.
+            </small>
+          </div>
+          <div class="test-row" style="margin-bottom:14px;">
+            <button type="button" id="test-ntfy-btn" class="btn btn-sm btn-outline">📨 Gửi thông báo thử tới App ntfy</button>
+            <span id="ntfy-test-result" class="test-result-text"></span>
+          </div>
+
+          <hr class="modal-divider" />
+          <div class="section-sub-heading">✈️ Kênh 2 (Tùy chọn): Đẩy tin nhắn vào nhóm Telegram (GV & Phụ huynh)</div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="set-tg-token">Telegram Bot Token</label>
+              <input type="password" id="set-tg-token" placeholder="123456789:AAF..." autocomplete="off" />
+            </div>
+            <div class="form-group">
+              <label for="set-tg-chatid">Telegram Chat ID (nhóm GV & PH)</label>
+              <input type="text" id="set-tg-chatid" placeholder="-1001234567890" />
+            </div>
+          </div>
+          <div class="test-row">
+            <button type="button" id="test-tg-btn" class="btn btn-sm btn-outline">📨 Gửi thử Telegram</button>
+            <span id="tg-test-result" class="test-result-text"></span>
+          </div>
+        </div>
+
+        <!-- TAB 3: GEMINI AI (2A) -->
+        <div id="tab-gemini" class="tab-panel hidden">
+          <div class="info-callout">
+            <strong>Cơ chế Chờ giáo viên duyệt:</strong> Khi học sinh nộp ảnh/bài làm, Gemini AI sẽ tự động đọc chữ viết tay, chấm điểm gợi ý và phân tích lỗi sai <em>ở chế độ nháp</em>. Học sinh và Phụ huynh sẽ chỉ thấy trạng thái <strong>"Đang chờ giáo viên duyệt"</strong> cho đến khi bạn kiểm tra và bấm <strong>Lưu đánh giá</strong>.
+          </div>
+
+          <div class="form-group">
+            <label for="set-gemini-key">Gemini API Key</label>
+            <div class="input-with-action">
+              <input type="password" id="set-gemini-key" placeholder="AIzaSy..." autocomplete="off" />
+              <button type="button" id="toggle-gemini-key" class="input-eye-btn" title="Hiện/ẩn API Key">👁️</button>
+            </div>
+            <small class="field-help">
+              Lấy miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>. Key được lưu trong cài đặt lớp học để gọi trực tiếp khi học sinh nộp bài.
+            </small>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="set-gemini-model">Model Gemini sử dụng</label>
+              <select id="set-gemini-model">
+                <option value="gemini-2.5-flash">gemini-2.5-flash (Khuyên dùng · Nhanh & chính xác)</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro (Chuyên sâu Toán nâng cao)</option>
+                <option value="gemini-2.0-flash">gemini-2.0-flash (Ổn định, nhẹ)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Tự động chấm khi nộp bài</label>
+              <label class="checkbox-row toggle-box">
+                <input type="checkbox" id="set-gemini-auto" checked />
+                <span>Tự động gọi Gemini ngay khi HS nộp bài</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="set-gemini-prompt">Hướng dẫn phong cách chấm của Giáo viên (tùy chọn)</label>
+            <textarea
+              id="set-gemini-prompt"
+              rows="3"
+              placeholder="VD: Chấm kỹ bước biến đổi công thức và điều kiện xác định. Lời nhận xét thân thiện, khích lệ học sinh lớp 9, chỉ rõ lỗi sai để sửa."
+            ></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-row toggle-box">
+              <input type="checkbox" id="set-gemini-demo-fallback" checked />
+              <span>Bật chế độ chấm mô phỏng (Demo AI) khi chưa nhập API Key để test thử luồng duyệt bài</span>
+            </label>
+          </div>
+
+          <div class="test-row">
+            <button type="button" id="test-gemini-btn" class="btn btn-outline">
+              🔌 Kiểm tra kết nối Gemini
+            </button>
+            <span id="gemini-test-result" class="test-result-text"></span>
+          </div>
+        </div>
+
+        <!-- TAB 4: CLOUD FIREBASE (1B) -->
+        <div id="tab-cloud" class="tab-panel hidden">
+          <div id="cloud-status-banner" class="info-callout">
+            Hiện đang chạy ở <strong>Chế độ Cục bộ (Local)</strong>. Dán cấu hình Firebase bên dưới để đồng bộ thời gian thực giữa Giáo viên, Phụ huynh và Học sinh trên nhiều thiết bị (hoàn toàn miễn phí với Firestore).
+          </div>
+
+          <div class="form-group">
+            <label for="set-class-id">Mã lớp học trên Cloud (Class ID)</label>
+            <input type="text" id="set-class-id" placeholder="lop-my-toan-9" />
+            <small class="field-help">Dùng chữ thường không dấu, nối bằng dấu gạch ngang. Mỗi học sinh có thể dùng 1 mã riêng.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="set-firebase-config">Cấu hình Firebase (JSON)</label>
+            <textarea
+              id="set-firebase-config"
+              rows="7"
+              class="code-textarea"
+              placeholder='{&#10;  "apiKey": "AIza...",&#10;  "authDomain": "ten-du-an.firebaseapp.com",&#10;  "projectId": "ten-du-an",&#10;  "storageBucket": "ten-du-an.firebasestorage.app",&#10;  "messagingSenderId": "123456...",&#10;  "appId": "1:123456:web:..."&#10;}'
+            ></textarea>
+            <small class="field-help">
+              Cách lấy (3 phút): Vào <a href="https://console.firebase.google.com" target="_blank" rel="noopener noreferrer">Firebase Console</a> → Tạo dự án → Bật <strong>Firestore Database</strong> (Start in test mode) → Project Settings → Add Web App → Copy object <code>firebaseConfig</code> dán vào đây.
+            </small>
+          </div>
+
+          <div class="cloud-actions-row">
+            <button type="button" id="connect-firebase-btn" class="btn btn-primary">☁️ Kết nối & Đồng bộ Cloud</button>
+            <button type="button" id="disconnect-firebase-btn" class="btn btn-outline hidden">Ngắt kết nối (Về Local)</button>
+          </div>
+          <p id="firebase-test-result" class="test-result-text"></p>
+
+          <hr class="modal-divider" />
+          <div class="backup-row">
+            <div>
+              <strong>Sao lưu & Khôi phục dữ liệu (JSON)</strong>
+              <p class="field-help">Tải toàn bộ sổ lớp học về máy hoặc nhập từ tệp sao lưu.</p>
+            </div>
+            <div class="backup-btns">
+              <button type="button" id="export-json-btn" class="btn btn-sm btn-outline">⬇️ Xuất sao lưu</button>
+              <label class="btn btn-sm btn-outline file-btn-label">
+                ⬆️ Nhập sao lưu
+                <input type="file" id="import-json-input" accept="application/json" hidden />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline modal-close" data-close="settings-modal">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu cài đặt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= LIGHTBOX XEM ẢNH BÀI LÀM ================= -->
+  <div id="lightbox-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Xem ảnh bài làm">
+    <div class="lightbox-shell">
+      <div class="lightbox-toolbar">
+        <span id="lightbox-caption">Ảnh bài làm</span>
+        <div class="lightbox-actions">
+          <button type="button" id="lightbox-rotate-btn" class="btn btn-sm btn-outline-light">↻ Xoay 90°</button>
+          <button type="button" id="lightbox-zoom-btn" class="btn btn-sm btn-outline-light">🔍 Phóng to</button>
+          <button type="button" id="lightbox-close-btn" class="btn btn-sm btn-outline-light modal-close" data-close="lightbox-modal">✕ Đóng</button>
+        </div>
+      </div>
+      <div class="lightbox-stage">
+        <img id="lightbox-img" src="" alt="Ảnh phóng to" />
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST THÔNG BÁO NHANH -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Firebase Compat SDKs (optional — gracefully degrades to Local Mode if offline) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+
+  <!-- App Modules -->
+  <script src="js/firebase-config.js"></script>
+  <script src="js/themes-catalog.js"></script>
+  <script src="js/seed-data.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/gemini.js"></script>
+  <script src="js/pwa-notify.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
