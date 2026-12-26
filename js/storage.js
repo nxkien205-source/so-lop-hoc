@@ -262,6 +262,7 @@
         gemini: { ...fallback.gemini, ...(incoming.gemini || {}) },
         settledMonths: { ...(incoming.settledMonths || {}) },
         monthlyExtras: { ...(incoming.monthlyExtras || {}) },
+        formulaBank: Array.isArray(incoming.formulaBank) ? incoming.formulaBank : [],
       };
     }
 
@@ -301,6 +302,7 @@
       const fileIdsToClean = [
         ...(targetLesson?.attachments?.docs || []).map((f) => f.id),
         ...(targetLesson?.attachments?.problems || []).map((f) => f.id),
+        ...(targetLesson?.attachments?.homeworks || []).map((f) => f.id),
       ];
       this.state.lessons = this.state.lessons.filter((l) => l.id !== lessonId);
       const removedSubs = this.state.submissions.filter((s) => s.lessonId === lessonId);

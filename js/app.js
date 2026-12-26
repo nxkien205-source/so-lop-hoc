@@ -22,17 +22,22 @@
     spreadIndex: 0,
     themeGroup: "basic",
     notifFilter: "all",
-    // Lưu ảnh & ghi chú học sinh chuẩn bị nộp theo từng lessonId
+    // Lưu ảnh, tệp đính kèm & ghi chú học sinh chuẩn bị nộp theo từng lessonId
     pendingUploadImages: {},
+    pendingUploadDocs: {},
     pendingNotes: {},
     // Giáo viên bật form "Nộp thử như học sinh" cho lessonId nào
     teacherTestSubmitOpen: {},
     // Đính kèm phần chữa chi tiết AI khi công bố cho lessonId nào
     shareAiDetailsChecked: {},
+    // Thu gọn/mở rộng thẻ Tổng hợp Công thức trên đầu sổ
+    formulaCollapsed: false,
+    pendingFormulaFile: null,
     // Ảnh đáp án & tệp đính kèm tạm thời trong Modal Thêm/Sửa buổi học
     modalRubricImages: [],
     modalDocFiles: [],
     modalProblemFiles: [],
+    modalHwFiles: [],
     modalPendingDeleteFileIds: [],
     // Trạng thái xoay/zoom/tải về của Lightbox & PDF Viewer
     lightboxRotation: 0,
@@ -404,6 +409,7 @@
       const metaColor = $("meta-theme-color");
       if (metaColor) metaColor.setAttribute("content", cfg.customAccent || meta.colors[1]);
       renderThemeFx(meta, cfg.fxEnabled);
+      renderFestivalDecorations(meta, cfg.fxEnabled);
     }
 
     if (persistLocal) {
@@ -413,6 +419,50 @@
     }
 
     syncThemePopoverUI(cfg);
+  }
+
+  function renderFestivalDecorations(meta, fxEnabled) {
+    const ribbon = $("festival-ribbon");
+    const loginStrip = $("login-festival-strip");
+    const cornerEls = [$("corner-tl"), $("corner-tr"), $("corner-bl"), $("corner-br")];
+
+    const hasDecor = Boolean(meta && meta.bannerText && Array.isArray(meta.bannerIcons) && meta.bannerIcons.length > 0);
+    if (!hasDecor || !fxEnabled) {
+      if (ribbon) ribbon.classList.add("hidden");
+      if (loginStrip) loginStrip.classList.add("hidden");
+      cornerEls.forEach((el) => el && el.classList.add("hidden"));
+      return;
+    }
+
+    const icons = meta.bannerIcons;
+    const half = Math.ceil(icons.length / 2);
+    const leftIcons = icons.slice(0, half).map((ic) => `<span>${ic}</span>`).join("");
+    const rightIcons = icons.slice(half).map((ic) => `<span>${ic}</span>`).join("");
+
+    if (ribbon) {
+      ribbon.innerHTML = `
+        <span class="festival-ribbon-icons">${leftIcons}</span>
+        <span>${escapeHtml(meta.bannerText)}</span>
+        <span class="festival-ribbon-icons">${rightIcons}</span>
+      `;
+      ribbon.classList.remove("hidden");
+    }
+
+    if (loginStrip) {
+      loginStrip.innerHTML = `${icons.slice(0, 3).join(" ")} <span>${escapeHtml(meta.bannerText)}</span> ${icons.slice(-2).join(" ")}`;
+      loginStrip.classList.remove("hidden");
+    }
+
+    const corners = Array.isArray(meta.corners) ? meta.corners : [];
+    cornerEls.forEach((el, idx) => {
+      if (!el) return;
+      if (corners[idx]) {
+        el.textContent = corners[idx];
+        el.classList.remove("hidden");
+      } else {
+        el.classList.add("hidden");
+      }
+    });
   }
 
   function syncThemePopoverUI(cfg) {
@@ -607,8 +657,79 @@
 
     renderSidebar(months, submissions);
     renderHomeworkAlertBar();
+    renderFormulaHub();
     renderBookSpread();
     renderNotificationsDrawer();
+  }
+
+  // ============ KHO TỔNG HỢP CÔNG THỨC TOÀN BỘ CHƯƠNG (ĐẦU SỔ) ============
+  function renderFormulaHub() {
+    const card = $("formula-hub-card");
+    const body = $("formula-hub-body");
+    const listEl = $("formula-hub-list");
+    const subEl = $("formula-hub-sub");
+    const toggleBtn = $("formula-toggle-btn");
+    if (!card || !listEl) return;
+
+    const isTeacher = ui.role === "teacher";
+    const items = Array.isArray(window.dataStore.state.settings.formulaBank)
+      ? window.dataStore.state.settings.formulaBank
+      : [];
+
+    if (body) body.classList.toggle("hidden", ui.formulaCollapsed);
+    if (toggleBtn) toggleBtn.textContent = ui.formulaCollapsed ? `Mở rộng (${items.length})` : "Thu gọn";
+
+    if (subEl) {
+      subEl.textContent =
+        items.length > 0
+          ? `${items.length} tài liệu công thức tổng hợp — bấm để xem trực tiếp hoặc tải về`
+          : "Tài liệu công thức trọng tâm — giúp học sinh tra cứu nhanh mọi lúc";
+    }
+
+    if (items.length === 0) {
+      listEl.innerHTML = `<div class="formula-empty-box">${
+        isTeacher
+          ? 'Chưa có tệp công thức nào. Bấm <strong>"📎 + Tải file công thức"</strong> để ghim bảng công thức cả chương/cả năm ngay trên đầu sổ cho học sinh dễ thấy!'
+          : "Giáo viên chưa tải lên tài liệu tổng hợp công thức cho lớp học này."
+      }</div>`;
+      return;
+    }
+
+    listEl.innerHTML = items
+      .map((it) => {
+        const hasFile = Boolean(it.file && it.file.id);
+        const icon = hasFile ? getFileIcon(it.file.name, it.file.mimeType) : "🔗";
+        const displayName = it.title || it.file?.name || "Tài liệu công thức";
+        const sizePart = hasFile && it.file.size ? ` (${formatFileSize(it.file.size)})` : "";
+        return `
+        <div class="formula-item-card">
+          <button
+            type="button"
+            class="formula-item-main open-formula-item-btn"
+            data-formula-id="${escapeHtml(it.id)}"
+            data-file-id="${escapeHtml(it.file?.id || "")}"
+            data-file-name="${escapeHtml(it.file?.name || displayName)}"
+            data-url="${escapeHtml(it.url || "")}"
+            title="Bấm để mở xem hoặc tải về"
+          >
+            <span class="formula-chapter-tag">${escapeHtml(it.chapter || "Tổng hợp")}</span>
+            <div class="formula-item-name">
+              <span>${icon}</span>
+              <span>${escapeHtml(displayName)}${escapeHtml(sizePart)}</span>
+            </div>
+            ${it.note ? `<div class="formula-item-note">${escapeHtml(it.note)}</div>` : ""}
+          </button>
+          ${
+            isTeacher
+              ? `<button type="button" class="extra-fee-del delete-formula-item-btn" data-formula-id="${escapeHtml(
+                  it.id
+                )}" title="Xóa tài liệu công thức này">✕</button>`
+              : ""
+          }
+        </div>
+      `;
+      })
+      .join("");
   }
 
   function getHomeworkOverview() {
@@ -981,6 +1102,7 @@
 
     const dueIsOverdue = hw.dueDate && !hasSubmission && new Date(hw.dueDate) < new Date();
     const pendingThumbs = ui.pendingUploadImages[lesson.id] || [];
+    const pendingDocs = ui.pendingUploadDocs[lesson.id] || [];
     const showSubmitBox = isStudent || (isTeacher && ui.teacherTestSubmitOpen[lesson.id]);
 
     // Badge loại buổi học
@@ -1305,18 +1427,28 @@
         <div class="page-block">
           <div class="block-label">
             <span>Bài tập về nhà</span>
-            ${
-              isTeacher
-                ? `<button type="button" class="text-link-btn toggle-teacher-submit-btn" data-lesson-id="${escapeHtml(
-                    lesson.id
-                  )}">${
-                    ui.teacherTestSubmitOpen[lesson.id] ? "Ẩn khung nộp thử" : "+ Nộp thử bài để test Gemini"
-                  }</button>`
-                : ""
-            }
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              ${
+                isTeacher
+                  ? `<label class="quick-upload-pill" title="Tải thẳng tệp đề BTVN (PDF, Word, Ảnh · tối đa 8 MB)">
+                      📎 + Tải tệp BTVN
+                      <input type="file" class="direct-file-upload-input" data-lesson-id="${escapeHtml(
+                        lesson.id
+                      )}" data-bucket="homeworks" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,image/*" multiple hidden />
+                    </label>
+                    <button type="button" class="text-link-btn toggle-teacher-submit-btn" data-lesson-id="${escapeHtml(
+                      lesson.id
+                    )}">${
+                      ui.teacherTestSubmitOpen[lesson.id] ? "Ẩn khung nộp thử" : "+ Nộp thử bài"
+                    }</button>`
+                  : ""
+              }
+            </div>
           </div>
-          <div class="hw-box ${hw.text ? "" : "hw-empty"}">
-            <div style="white-space:pre-line">${escapeHtml(hw.text || "Chưa giao bài tập")}</div>
+          <div class="hw-box ${hw.text || (lesson.attachments?.homeworks?.length > 0) ? "" : "hw-empty"}">
+            <div style="white-space:pre-line">${escapeHtml(
+              hw.text || (lesson.attachments?.homeworks?.length > 0 ? "Xem tệp bài tập đính kèm bên dưới:" : "Chưa giao bài tập")
+            )}</div>
             <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
               ${
                 hw.dueDate
@@ -1331,6 +1463,14 @@
                   : ""
               }
             </div>
+            ${
+              lesson.attachments?.homeworks?.length > 0
+                ? `<div class="hw-files-bar">
+                    <div class="hw-files-bar-label">📎 Tệp đề bài tập về nhà:</div>
+                    ${renderDirectFileChips(lesson.id, "homeworks", lesson.attachments.homeworks, isTeacher)}
+                  </div>`
+                : ""
+            }
           </div>
 
           ${progressTrackerHtml}
@@ -1379,12 +1519,34 @@
                         lesson.id
                       )}" accept="image/*" multiple hidden />
                     </label>
-                    <span class="field-help">${
-                      pendingThumbs.length > 0
-                        ? `Đã chọn ${pendingThumbs.length} ảnh (tự nén tối ưu)`
-                        : "Hỗ trợ chụp vở viết tay hoặc gõ bài làm bên dưới"
-                    }</span>
+                    <label class="btn btn-sm btn-outline file-btn-label">
+                      📎 Đính kèm tệp (PDF/Word)
+                      <input type="file" class="hw-submit-doc-input" data-lesson-id="${escapeHtml(
+                        lesson.id
+                      )}" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt" multiple hidden />
+                    </label>
                   </div>
+                  ${
+                    pendingDocs.length > 0
+                      ? `<div class="direct-files-strip" style="margin-bottom:8px;">
+                          ${pendingDocs
+                            .map(
+                              (f, idx) => `
+                            <span class="file-chip-wrap">
+                              <span class="file-chip-btn" style="cursor:default;">
+                                <span>${getFileIcon(f.name, f.type)}</span>
+                                <span class="file-chip-name">${escapeHtml(f.name)}</span>
+                                <span class="file-chip-size">(${escapeHtml(formatFileSize(f.size))})</span>
+                              </span>
+                              <button type="button" class="file-chip-del remove-pending-doc-btn" data-lesson-id="${escapeHtml(
+                                lesson.id
+                              )}" data-idx="${idx}" title="Bỏ tệp này">✕</button>
+                            </span>`
+                            )
+                            .join("")}
+                        </div>`
+                      : ""
+                  }
                   ${
                     pendingThumbs.length > 0
                       ? `<div class="thumb-strip">
@@ -1634,6 +1796,7 @@
         </div>
         ${sub.note ? `<div class="submission-note">${escapeHtml(sub.note)}</div>` : ""}
         ${imagesHtml}
+        ${sub.files && sub.files.length > 0 ? renderDirectFileChips(lesson.id, "subfiles", sub.files, false) : ""}
         ${teacherAiHtml}
       </div>
     `;
@@ -1749,10 +1912,25 @@
     const progValEl = document.querySelector(`.hw-progress-val-input[data-lesson-id="${lessonId}"]`);
     const note = (noteEl?.value || "").trim();
     const images = ui.pendingUploadImages[lessonId] || [];
+    const rawDocs = ui.pendingUploadDocs[lessonId] || [];
 
-    if (images.length === 0 && !note) {
-      showToast("Hãy chọn ít nhất 1 ảnh bài làm hoặc nhập lời giải trước khi nộp.", "error");
+    if (images.length === 0 && rawDocs.length === 0 && !note) {
+      showToast("Hãy chọn ảnh bài làm, đính kèm tệp (PDF/Word) hoặc nhập lời giải trước khi nộp.", "error");
       return;
+    }
+
+    // Tải các tệp PDF/Word học sinh đính kèm lên Cloud nếu có
+    const uploadedSubFiles = [];
+    if (rawDocs.length > 0) {
+      showToast(`Đang tải ${rawDocs.length} tệp bài làm lên Cloud...`, "info");
+      for (const f of rawDocs) {
+        try {
+          const meta = await window.dataStore.uploadDirectFile(f);
+          uploadedSubFiles.push(meta);
+        } catch (err) {
+          showToast(err.message || `Không tải được tệp ${f.name}`, "error");
+        }
+      }
     }
 
     const existing = getSubmissionsForLesson(lessonId);
@@ -1788,6 +1966,7 @@
       isLate,
       note,
       images,
+      files: uploadedSubFiles,
       aiStatus: autoGrade ? "grading" : "idle",
       reviewStatus: "pending",
       aiResult: null,
@@ -1803,6 +1982,7 @@
 
     // Dọn form nộp bài
     ui.pendingUploadImages[lessonId] = [];
+    ui.pendingUploadDocs[lessonId] = [];
     ui.pendingNotes[lessonId] = "";
     if (noteEl) noteEl.value = "";
     ui.teacherTestSubmitOpen[lessonId] = false;
@@ -2041,6 +2221,7 @@
     ui.modalRubricImages = isEdit ? [...(lessonToEdit.homework?.rubricImages || [])] : [];
     ui.modalDocFiles = isEdit ? [...(lessonToEdit.attachments?.docs || [])] : [];
     ui.modalProblemFiles = isEdit ? [...(lessonToEdit.attachments?.problems || [])] : [];
+    ui.modalHwFiles = isEdit ? [...(lessonToEdit.attachments?.homeworks || [])] : [];
     ui.modalPendingDeleteFileIds = [];
     renderModalRubricThumbs();
     renderModalDirectFiles();
@@ -2071,6 +2252,7 @@
     };
     renderList("modal-doc-files-list", ui.modalDocFiles, "docs");
     renderList("modal-problem-files-list", ui.modalProblemFiles, "problems");
+    renderList("modal-hw-files-list", ui.modalHwFiles, "homeworks");
   }
 
   function renderModalRubricThumbs() {
@@ -2740,6 +2922,18 @@
         return;
       }
 
+      // Xóa tệp PDF/Word chuẩn bị nộp của học sinh
+      const rmDocBtn = e.target.closest(".remove-pending-doc-btn");
+      if (rmDocBtn) {
+        const lid = rmDocBtn.dataset.lessonId;
+        const idx = Number(rmDocBtn.dataset.idx);
+        if (ui.pendingUploadDocs[lid]) {
+          ui.pendingUploadDocs[lid].splice(idx, 1);
+          renderBookSpread();
+        }
+        return;
+      }
+
       // Điểm danh
       const attendBtn = e.target.closest(".toggle-attend-btn");
       if (attendBtn) {
@@ -2929,6 +3123,26 @@
         return;
       }
 
+      const subDocInp = e.target.closest(".hw-submit-doc-input");
+      if (subDocInp) {
+        const lid = subDocInp.dataset.lessonId;
+        const files = Array.from(subDocInp.files || []);
+        subDocInp.value = "";
+        if (!files.length) return;
+        if (!ui.pendingUploadDocs[lid]) ui.pendingUploadDocs[lid] = [];
+        for (const f of files) {
+          if (f.size > 8 * 1024 * 1024) {
+            showToast(`Tệp "${f.name}" lớn hơn 8 MB, vui lòng nén nhẹ lại.`, "error");
+            continue;
+          }
+          if (ui.pendingUploadDocs[lid].length < 4) {
+            ui.pendingUploadDocs[lid].push(f);
+          }
+        }
+        renderBookSpread();
+        return;
+      }
+
       const fileInp = e.target.closest(".hw-file-input");
       if (fileInp) {
         const lid = fileInp.dataset.lessonId;
@@ -3041,7 +3255,7 @@
       closeNotifDrawer();
     });
 
-    // 7. Modal Thêm/Sửa Buổi học (bao gồm tải tệp Tài liệu & Đề bài trực tiếp)
+    // 7. Modal Thêm/Sửa Buổi học (bao gồm tải tệp Tài liệu, Đề bài & BTVN trực tiếp)
     async function handleModalDirectFileInput(e, bucket) {
       const files = Array.from(e.target.files || []);
       e.target.value = "";
@@ -3052,7 +3266,8 @@
         try {
           const meta = await window.dataStore.uploadDirectFile(f);
           if (bucket === "docs") ui.modalDocFiles.push(meta);
-          else ui.modalProblemFiles.push(meta);
+          else if (bucket === "problems") ui.modalProblemFiles.push(meta);
+          else ui.modalHwFiles.push(meta);
           okCount++;
         } catch (err) {
           showToast(err.message || `Lỗi tải tệp ${f.name}`, "error");
@@ -3070,19 +3285,150 @@
     $("lesson-problem-files-input").addEventListener("change", (e) =>
       handleModalDirectFileInput(e, "problems")
     );
+    $("lesson-hw-files-input").addEventListener("change", (e) =>
+      handleModalDirectFileInput(e, "homeworks")
+    );
 
     const handleRemoveModalFileClick = (e) => {
       const btn = e.target.closest(".remove-modal-direct-file-btn");
       if (!btn) return;
       const bucket = btn.dataset.bucket;
       const idx = Number(btn.dataset.idx);
-      const list = bucket === "docs" ? ui.modalDocFiles : ui.modalProblemFiles;
+      const list =
+        bucket === "docs"
+          ? ui.modalDocFiles
+          : bucket === "problems"
+          ? ui.modalProblemFiles
+          : ui.modalHwFiles;
       const [removed] = list.splice(idx, 1);
       if (removed?.id) ui.modalPendingDeleteFileIds.push(removed.id);
       renderModalDirectFiles();
     };
     $("modal-doc-files-list").addEventListener("click", handleRemoveModalFileClick);
     $("modal-problem-files-list").addEventListener("click", handleRemoveModalFileClick);
+    $("modal-hw-files-list").addEventListener("click", handleRemoveModalFileClick);
+
+    // 7B. Kho Tổng hợp Công thức toàn bộ chương (trên đầu sổ)
+    $("formula-toggle-btn").addEventListener("click", () => {
+      ui.formulaCollapsed = !ui.formulaCollapsed;
+      renderFormulaHub();
+    });
+
+    $("open-formula-modal-btn").addEventListener("click", () => {
+      ui.pendingFormulaFile = null;
+      $("formula-chapter").value = "";
+      $("formula-title").value = "";
+      $("formula-note").value = "";
+      $("formula-url").value = "";
+      $("formula-file-input").value = "";
+      $("formula-selected-file").textContent =
+        "Chưa chọn tệp (bạn có thể chọn tệp từ máy hoặc dán link bên dưới).";
+      $("formula-modal").classList.remove("hidden");
+    });
+
+    $("formula-chapter-presets").addEventListener("click", (e) => {
+      const chip = e.target.closest(".subject-chip");
+      if (!chip) return;
+      $("formula-chapter").value = chip.dataset.chapter;
+    });
+
+    $("formula-file-input").addEventListener("change", (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      if (f.size > 8 * 1024 * 1024) {
+        showToast(`Tệp "${f.name}" lớn hơn 8 MB, vui lòng nén nhẹ lại.`, "error");
+        e.target.value = "";
+        return;
+      }
+      ui.pendingFormulaFile = f;
+      $("formula-selected-file").textContent = `✅ Đã chọn: ${f.name} (${formatFileSize(f.size)})`;
+      if (!$("formula-title").value.trim()) {
+        $("formula-title").value = f.name.replace(/\.[^.]+$/, "");
+      }
+    });
+
+    $("formula-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const chapter = $("formula-chapter").value.trim() || "Tổng hợp";
+      const title = $("formula-title").value.trim();
+      const note = $("formula-note").value.trim();
+      const url = $("formula-url").value.trim();
+
+      if (!ui.pendingFormulaFile && !url) {
+        showToast("Hãy chọn 1 tệp công thức từ máy hoặc dán link tài liệu.", "error");
+        return;
+      }
+
+      const submitBtn = $("formula-submit-btn");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Đang tải lên...";
+      try {
+        let uploadedMeta = null;
+        if (ui.pendingFormulaFile) {
+          uploadedMeta = await window.dataStore.uploadDirectFile(ui.pendingFormulaFile);
+        }
+        const prevBank = Array.isArray(window.dataStore.state.settings.formulaBank)
+          ? window.dataStore.state.settings.formulaBank
+          : [];
+        const newEntry = {
+          id: generateId("fm"),
+          chapter,
+          title: title || uploadedMeta?.name || "Tài liệu công thức",
+          note,
+          file: uploadedMeta,
+          url: url ? safeUrl(url) : "",
+          createdAt: new Date().toISOString(),
+        };
+        await window.dataStore.saveSettings({
+          ...window.dataStore.state.settings,
+          formulaBank: [newEntry, ...prevBank],
+        });
+        ui.formulaCollapsed = false;
+        ui.pendingFormulaFile = null;
+        $("formula-modal").classList.add("hidden");
+        showToast("📚 Đã ghim tệp công thức lên đầu sổ cho học sinh!", "success");
+      } catch (err) {
+        showToast(err.message || "Lỗi khi tải tệp công thức.", "error");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Lưu lên đầu sổ";
+      }
+    });
+
+    $("formula-hub-list").addEventListener("click", async (e) => {
+      const delBtn = e.target.closest(".delete-formula-item-btn");
+      if (delBtn) {
+        const fid = delBtn.dataset.formulaId;
+        const bank = Array.isArray(window.dataStore.state.settings.formulaBank)
+          ? window.dataStore.state.settings.formulaBank
+          : [];
+        const target = bank.find((x) => x.id === fid);
+        if (target && confirm(`Xóa tài liệu công thức "${target.title}" khỏi đầu sổ?`)) {
+          const nextBank = bank.filter((x) => x.id !== fid);
+          await window.dataStore.saveSettings({
+            ...window.dataStore.state.settings,
+            formulaBank: nextBank,
+          });
+          if (target.file?.id) {
+            window.dataStore.deleteUploadedFile(target.file.id).catch(() => {});
+          }
+          showToast("Đã xóa tài liệu công thức.");
+        }
+        return;
+      }
+
+      const openBtn = e.target.closest(".open-formula-item-btn");
+      if (openBtn) {
+        const fileId = openBtn.dataset.fileId;
+        const fileName = openBtn.dataset.fileName;
+        const url = openBtn.dataset.url;
+        if (fileId) {
+          openDirectFile(fileId, fileName);
+        } else if (url) {
+          window.open(safeUrl(url), "_blank", "noopener,noreferrer");
+        }
+      }
+    });
 
     $("lesson-rubric-images").addEventListener("change", async (e) => {
       const files = Array.from(e.target.files || []);
@@ -3129,6 +3475,7 @@
         attachments: {
           docs: [...ui.modalDocFiles],
           problems: [...ui.modalProblemFiles],
+          homeworks: [...ui.modalHwFiles],
         },
         homework: {
           text: $("lesson-hw-text").value.trim(),

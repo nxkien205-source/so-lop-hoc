@@ -42,6 +42,7 @@ window.createSeedData = function createSeedData() {
       },
       settledMonths: {},
       monthlyExtras: {},
+      formulaBank: [],
     },
 
     lessons: [
