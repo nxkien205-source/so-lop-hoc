@@ -1,10 +1,10 @@
 /**
  * QUẢN LÝ ỨNG DỤNG PWA & THÔNG BÁO ĐẨY ĐA KÊNH CHO PHỤ HUYNH / GIÁO VIÊN
  * 1. Đăng ký Service Worker + cài đặt thành ứng dụng trên điện thoại/máy tính.
- * 2. Hiển thị thông báo hệ thống qua Service Worker (hoạt động mượt trên app PWA).
- * 3. Đẩy cảnh báo tức thì ra ngoài trình duyệt (kể cả khi tắt màn hình) qua:
- *    - Ứng dụng ntfy (miễn phí 100% trên Android & iPhone, chỉ cần nhập tên kênh).
- *    - Telegram Bot (gửi thẳng vào nhóm Phụ huynh + Giáo viên).
+ * 2. Hiển thị thông báo hệ thống qua Service Worker.
+ * 3. Đẩy cảnh báo tức thì về màn hình khóa điện thoại (kể cả khi TẮT WEB) qua:
+ *    - Ứng dụng ntfy (dùng query params + text/plain để tránh CORS preflight từ trình duyệt).
+ *    - Telegram Bot (tự fallback simple form URLSearchParams không bị chặn preflight).
  */
 
 (function () {
@@ -66,9 +66,6 @@
     return choice;
   }
 
-  /**
-   * Hiển thị thông báo ngay trên thiết bị (ưu tiên Service Worker để tương thích tốt trên mobile PWA)
-   */
   async function showDeviceNotification(title, body, tag = "so-lop-hoc") {
     if (!("Notification" in window) || Notification.permission !== "granted") {
       return false;
@@ -93,7 +90,9 @@
   }
 
   /**
-   * Gửi đẩy tin tới App ntfy (miễn phí trên iPhone/Android, rung ngay kể cả khi tắt app)
+   * Gửi đẩy tin tới App ntfy trên điện thoại (kể cả khi tắt web/khóa màn hình).
+   * Dùng POST https://ntfy.sh/<topic>?title=...&priority=...&tags=... với body text/plain
+   * để trình duyệt gửi Simple CORS Request (không bị chặn preflight OPTIONS).
    */
   async function sendNtfyPush({ topic, title, message, urgent = false }) {
     const cleanTopic = String(topic || "")
@@ -102,26 +101,42 @@
       .replace(/[^a-zA-Z0-9_-]/g, "");
     if (!cleanTopic) return { skipped: true };
 
-    const res = await fetch("https://ntfy.sh", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        topic: cleanTopic,
-        title: title || "Sổ Lớp Học",
-        message: message || "",
-        priority: urgent ? 4 : 3,
-        tags: urgent ? ["warning", "bell"] : ["books", "white_check_mark"],
-      }),
-    });
-
-    if (!res.ok) {
-      throw new Error(`ntfy trả về lỗi HTTP ${res.status}`);
+    const params = new URLSearchParams();
+    params.set("title", title || "So Lop Hoc");
+    params.set("priority", urgent ? "high" : "default");
+    params.set("tags", urgent ? "warning,bell" : "books,white_check_mark");
+    if (typeof location !== "undefined" && /^https?:/i.test(location.href)) {
+      params.set("click", location.href);
     }
-    return { ok: true, topic: cleanTopic };
+
+    const url = `https://ntfy.sh/${encodeURIComponent(cleanTopic)}?${params.toString()}`;
+    const textBody = String(message || title || "Thông báo mới từ Sổ Lớp Học");
+
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+        body: textBody,
+      });
+      if (!res.ok) {
+        throw new Error(`ntfy trả về lỗi HTTP ${res.status}`);
+      }
+      return { ok: true, topic: cleanTopic, verified: true };
+    } catch (firstErr) {
+      // Fallback sang mode no-cors (simple request vẫn đi thẳng tới máy chủ ntfy)
+      await fetch(url, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+        body: textBody,
+      });
+      return { ok: true, topic: cleanTopic, verified: false, note: firstErr.message };
+    }
   }
 
   /**
-   * Gửi đẩy tin tới Telegram Bot (nhóm Phụ huynh & Giáo viên)
+   * Gửi đẩy tin tới Telegram Bot (nhóm Phụ huynh & Giáo viên).
+   * Dùng application/x-www-form-urlencoded (simple request) để tránh CORS preflight.
    */
   async function sendTelegramPush({ botToken, chatId, title, message }) {
     const token = String(botToken || "").trim();
@@ -129,20 +144,33 @@
     if (!token || !chat) return { skipped: true };
 
     const url = `https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chat,
-        text: `${title}\n\n${message}`,
-      }),
+    const formBody = new URLSearchParams({
+      chat_id: chat,
+      text: `${title}\n\n${message}`,
     });
 
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || data.ok === false) {
-      throw new Error(data.description || `Telegram lỗi HTTP ${res.status}`);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        body: formBody,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        throw new Error(data.description || `Telegram lỗi HTTP ${res.status}`);
+      }
+      return { ok: true, verified: true };
+    } catch (err) {
+      // Nếu chỉ bị chặn đọc response do CORS (TypeError), vẫn gửi được qua no-cors form POST
+      if (err instanceof TypeError) {
+        await fetch(url, {
+          method: "POST",
+          mode: "no-cors",
+          body: formBody,
+        });
+        return { ok: true, verified: false };
+      }
+      throw err;
     }
-    return { ok: true };
   }
 
   /**
@@ -151,37 +179,37 @@
   async function dispatchExternalAlert({ alertsCfg, title, message, urgent = false, tag = "so-lop-hoc" }) {
     const results = [];
 
-    // 1. Thông báo trên thiết bị hiện tại
+    // 1. Thông báo trên thiết bị hiện tại (khi đang mở web/PWA)
     showDeviceNotification(title, message, tag);
 
     if (!alertsCfg) return results;
 
-    // 2. Đẩy sang ứng dụng ntfy (điện thoại Phụ huynh & Giáo viên)
+    // 2. Đẩy thẳng về điện thoại qua App ntfy (kể cả khi tắt màn hình)
     if ((alertsCfg.ntfyTopic || "").trim()) {
       try {
-        await sendNtfyPush({
+        const r = await sendNtfyPush({
           topic: alertsCfg.ntfyTopic,
           title,
           message,
           urgent,
         });
-        results.push({ channel: "ntfy", ok: true });
+        results.push({ channel: "ntfy", ok: true, ...r });
       } catch (err) {
         console.warn("Lỗi đẩy ntfy:", err);
         results.push({ channel: "ntfy", ok: false, error: err.message });
       }
     }
 
-    // 3. Đẩy sang Telegram Bot
+    // 3. Đẩy sang nhóm Telegram
     if ((alertsCfg.telegramBotToken || "").trim() && (alertsCfg.telegramChatId || "").trim()) {
       try {
-        await sendTelegramPush({
+        const r = await sendTelegramPush({
           botToken: alertsCfg.telegramBotToken,
           chatId: alertsCfg.telegramChatId,
           title,
           message,
         });
-        results.push({ channel: "telegram", ok: true });
+        results.push({ channel: "telegram", ok: true, ...r });
       } catch (err) {
         console.warn("Lỗi đẩy Telegram:", err);
         results.push({ channel: "telegram", ok: false, error: err.message });

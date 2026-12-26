@@ -1935,6 +1935,7 @@
         tuition: { text: "💰 Học phí", cls: "pending-review" },
       };
 
+      const isTeacher = ui.role === "teacher";
       listEl.innerHTML = filtered
         .map((n) => {
           const k = inferNotificationKind(n);
@@ -1948,21 +1949,49 @@
               : "Cả lớp";
 
           return `
-        <button type="button" class="notif-item ${n.read ? "" : "unread"} kind-${escapeHtml(
-            k
-          )}" data-notif-id="${escapeHtml(n.id)}" data-lesson-id="${escapeHtml(
-            n.lessonId || ""
-          )}" data-month="${escapeHtml(n.monthKey || "")}">
-          <div class="notif-meta-row">
-            <span class="status-chip ${kb.cls}">${kb.text}</span>
-            <span class="notif-recipient-tag">${escapeHtml(recText)}</span>
-          </div>
-          <div class="notif-msg">${escapeHtml(n.message)}</div>
-          <div class="notif-time">${escapeHtml(formatDateTime(n.createdAt))}</div>
-        </button>
+        <div class="notif-row-wrap ${n.read ? "" : "unread"} kind-${escapeHtml(k)}">
+          <button type="button" class="notif-item" data-notif-id="${escapeHtml(
+            n.id
+          )}" data-lesson-id="${escapeHtml(n.lessonId || "")}" data-month="${escapeHtml(n.monthKey || "")}">
+            <div class="notif-meta-row">
+              <span class="status-chip ${kb.cls}">${kb.text}</span>
+              <span class="notif-recipient-tag">${escapeHtml(recText)}</span>
+            </div>
+            <div class="notif-msg">${escapeHtml(n.message)}</div>
+            <div class="notif-time">${escapeHtml(formatDateTime(n.createdAt))}</div>
+          </button>
+          ${
+            isTeacher
+              ? `<button type="button" class="notif-delete-btn delete-single-notif-btn" data-notif-id="${escapeHtml(
+                  n.id
+                )}" title="Xóa thông báo này">🗑️</button>`
+              : ""
+          }
+        </div>
       `;
         })
         .join("");
+    }
+
+    // Hiển thị rõ trạng thái đẩy thông báo khi TẮT WEB (ntfy / Telegram)
+    const bgBanner = $("notif-bg-push-banner");
+    if (bgBanner) {
+      const alerts = window.dataStore.state.settings.alerts || {};
+      const ntfy = (alerts.ntfyTopic || "").trim();
+      const hasTg = Boolean((alerts.telegramBotToken || "").trim() && (alerts.telegramChatId || "").trim());
+      if (ntfy || hasTg) {
+        const channels = [ntfy ? `App ntfy (${escapeHtml(ntfy)})` : "", hasTg ? "Telegram" : ""]
+          .filter(Boolean)
+          .join(" & ");
+        bgBanner.className = "notif-bg-push-banner is-active";
+        bgBanner.innerHTML = `✅ <strong>Báo thẳng điện thoại khi tắt web: ĐÃ BẬT</strong> (${channels}).`;
+      } else {
+        bgBanner.className = "notif-bg-push-banner is-warn";
+        bgBanner.innerHTML =
+          ui.role === "teacher"
+            ? `⚠️ Thông báo trình duyệt chỉ nổ khi đang mở web. Để điện thoại báo kể cả khi <strong>tắt web</strong>, hãy <button type="button" class="text-link-btn open-alerts-tab-btn" style="font-size:0.75rem; font-weight:700;">bật mã kênh ntfy miễn phí tại đây</button>.`
+            : `⚠️ Để điện thoại nhận thông báo ngay cả khi <strong>tắt web</strong>, hãy nhờ Giáo viên bật mã kênh <strong>ntfy</strong> và bấm nút <em>Cài App</em> bên dưới.`;
+      }
     }
 
     // Cập nhật nút bật thông báo thiết bị
@@ -2773,50 +2802,117 @@
 
     $("add-lesson-btn").addEventListener("click", () => openLessonModal(null));
 
-    $("tuition-notify-btn").addEventListener("click", async () => {
+    // Mở Modal Xác nhận chi tiết trước khi gửi Thông báo học phí tháng
+    $("tuition-notify-btn").addEventListener("click", () => {
       const tuition = calculateMonthTuition(ui.selectedMonth);
       const label = formatMonthLabel(ui.selectedMonth);
+      const { settings } = window.dataStore.state;
 
-      const nextSettings = {
-        ...window.dataStore.state.settings,
-        settledMonths: {
-          ...(window.dataStore.state.settings.settledMonths || {}),
-          [ui.selectedMonth]: new Date().toISOString(),
-        },
-      };
-      await window.dataStore.saveSettings(nextSettings);
+      const lessonsListHtml =
+        tuition.billableLessons.length > 0
+          ? `<ul class="tuition-confirm-list">
+              ${tuition.billableLessons
+                .map(
+                  (ls) =>
+                    `<li>${escapeHtml(formatFullShortDate(ls.date))} · ${escapeHtml(ls.title)}</li>`
+                )
+                .join("")}
+            </ul>`
+          : `<div class="field-help" style="margin-top:4px;">(Chưa tích buổi nào trong tháng này)</div>`;
 
-      const extraNote =
+      const extrasHtml =
         tuition.extras.length > 0
-          ? ` | Điều chỉnh: ${tuition.extras
-              .map((ex) => `${ex.label} (${Number(ex.amount) >= 0 ? "+" : ""}${formatVnd(ex.amount)})`)
-              .join(", ")}`
+          ? `<div style="margin-top:8px;"><strong>Khoản cộng / giảm thêm:</strong>
+              <ul class="tuition-confirm-list">
+                ${tuition.extras
+                  .map(
+                    (ex) =>
+                      `<li>${escapeHtml(ex.label)}: <strong>${
+                        Number(ex.amount) >= 0 ? "+" : ""
+                      }${formatVnd(ex.amount)}</strong></li>`
+                  )
+                  .join("")}
+              </ul>
+            </div>`
           : "";
-      const msg = `📢 Thông báo học phí ${label}: ${tuition.billableLessons.length} buổi × ${formatVnd(
-        tuition.unitPrice
-      )}${extraNote} = ${formatVnd(tuition.totalFee)}.`;
-      await window.dataStore.addNotification({
-        id: generateId("ntf"),
-        lessonId: "",
-        monthKey: ui.selectedMonth,
-        kind: "tuition",
-        recipients: ["parent", "teacher"],
-        message: msg,
-        createdAt: new Date().toISOString(),
-        read: false,
-      });
-      if (window.pwaNotify) {
-        window.pwaNotify.dispatchExternalAlert({
-          alertsCfg: window.dataStore.state.settings.alerts,
-          title: `💰 Thông báo học phí ${label}`,
+
+      $("tuition-confirm-summary").innerHTML = `
+        <div><strong>Học sinh:</strong> ${escapeHtml(settings.studentFullName || "Học sinh")} (${escapeHtml(
+        settings.subject || ""
+      )})</div>
+        <div><strong>Kỳ học phí:</strong> ${escapeHtml(label)}</div>
+        <div style="margin-top:6px;"><strong>Số buổi tính phí:</strong> ${
+          tuition.billableLessons.length
+        } buổi × ${formatVnd(tuition.unitPrice)} = <strong>${formatVnd(tuition.baseFee)}</strong></div>
+        ${lessonsListHtml}
+        ${extrasHtml}
+        <div class="tuition-confirm-total">
+          <span>Tổng học phí cần thanh toán:</span>
+          <span>${formatVnd(tuition.totalFee)}</span>
+        </div>
+      `;
+      $("tuition-confirm-note").value = "";
+      $("tuition-confirm-modal").classList.remove("hidden");
+    });
+
+    $("tuition-confirm-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const sendBtn = $("tuition-confirm-send-btn");
+      sendBtn.disabled = true;
+      sendBtn.textContent = "⏳ Đang gửi...";
+      try {
+        const tuition = calculateMonthTuition(ui.selectedMonth);
+        const label = formatMonthLabel(ui.selectedMonth);
+        const customNote = $("tuition-confirm-note").value.trim();
+
+        const nextSettings = {
+          ...window.dataStore.state.settings,
+          settledMonths: {
+            ...(window.dataStore.state.settings.settledMonths || {}),
+            [ui.selectedMonth]: new Date().toISOString(),
+          },
+        };
+        await window.dataStore.saveSettings(nextSettings);
+
+        const extraNote =
+          tuition.extras.length > 0
+            ? ` | Điều chỉnh: ${tuition.extras
+                .map((ex) => `${ex.label} (${Number(ex.amount) >= 0 ? "+" : ""}${formatVnd(ex.amount)})`)
+                .join(", ")}`
+            : "";
+        const msg = `📢 Thông báo học phí ${label}: ${tuition.billableLessons.length} buổi × ${formatVnd(
+          tuition.unitPrice
+        )}${extraNote} = ${formatVnd(tuition.totalFee)}.${customNote ? ` Ghi chú: ${customNote}` : ""}`;
+
+        await window.dataStore.addNotification({
+          id: generateId("ntf"),
+          lessonId: "",
+          monthKey: ui.selectedMonth,
+          kind: "tuition",
+          recipients: ["parent", "teacher"],
           message: msg,
-          urgent: false,
-          tag: `tuition-${ui.selectedMonth}`,
+          createdAt: new Date().toISOString(),
+          read: false,
         });
-      } else {
-        sendBrowserNotification("Thông báo học phí tháng", msg);
+        if (window.pwaNotify) {
+          window.pwaNotify.dispatchExternalAlert({
+            alertsCfg: window.dataStore.state.settings.alerts,
+            title: `💰 Thông báo học phí ${label}`,
+            message: msg,
+            urgent: false,
+            tag: `tuition-${ui.selectedMonth}`,
+          });
+        } else {
+          sendBrowserNotification("Thông báo học phí tháng", msg);
+        }
+        $("tuition-confirm-modal").classList.add("hidden");
+        showToast(`✅ Đã chốt & gửi thông báo học phí ${label}!`, "success");
+      } catch (err) {
+        showToast("Lỗi gửi thông báo học phí: " + (err.message || err), "error");
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = "✅ Xác nhận & Gửi thông báo";
       }
-      showToast(`Đã chốt & gửi thông báo học phí ${label}!`, "success");
     });
 
     // 3B. Sửa nhanh Tên học sinh & Lớp môn (Toán 6-12...) ngay trên Header
@@ -3318,6 +3414,25 @@
       showToast("Đã đánh dấu đọc tất cả thông báo.");
     });
 
+    $("clear-all-notifs-btn").addEventListener("click", async () => {
+      const count = (window.dataStore.state.notifications || []).length;
+      if (count === 0) {
+        showToast("Không có thông báo nào để xóa.");
+        return;
+      }
+      if (confirm(`Bạn có chắc muốn xóa sạch toàn bộ ${count} thông báo trên cả máy tính và điện thoại?`)) {
+        await window.dataStore.clearAllNotifications();
+        showToast("🗑️ Đã xóa toàn bộ thông báo.", "success");
+      }
+    });
+
+    $("notif-bg-push-banner").addEventListener("click", (e) => {
+      if (e.target.closest(".open-alerts-tab-btn")) {
+        closeNotifDrawer();
+        openSettingsModal("tab-alerts");
+      }
+    });
+
     $("enable-push-btn").addEventListener("click", async () => {
       if (!("Notification" in window)) return;
       const perm = await Notification.requestPermission();
@@ -3329,6 +3444,17 @@
     });
 
     $("notif-list").addEventListener("click", async (e) => {
+      const delBtn = e.target.closest(".delete-single-notif-btn");
+      if (delBtn) {
+        e.stopPropagation();
+        const nid = delBtn.dataset.notifId;
+        if (confirm("Xóa thông báo này?")) {
+          await window.dataStore.deleteNotification(nid);
+          showToast("🗑️ Đã xóa thông báo.");
+        }
+        return;
+      }
+
       const item = e.target.closest(".notif-item");
       if (!item) return;
       const nid = item.dataset.notifId;

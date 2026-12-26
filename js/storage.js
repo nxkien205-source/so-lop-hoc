@@ -378,6 +378,33 @@
       this._emit();
     }
 
+    async deleteNotification(notifId) {
+      this.state.notifications = this.state.notifications.filter((n) => n.id !== notifId);
+      this._saveLocal();
+      if (this.mode === "cloud" && this.db) {
+        await this._classRef().collection("notifications").doc(notifId).delete();
+      }
+      this._emit();
+    }
+
+    async clearAllNotifications() {
+      const existing = [...this.state.notifications];
+      this.state.notifications = [];
+      this._saveLocal();
+      if (this.mode === "cloud" && this.db && existing.length > 0) {
+        const ref = this._classRef();
+        // Chia batch tối đa 400 doc/lần theo giới hạn Firestore
+        for (let i = 0; i < existing.length; i += 400) {
+          const batch = this.db.batch();
+          existing.slice(i, i + 400).forEach((n) => {
+            batch.delete(ref.collection("notifications").doc(n.id));
+          });
+          await batch.commit();
+        }
+      }
+      this._emit();
+    }
+
     async importFullData(jsonData) {
       if (!jsonData || !jsonData.settings || !Array.isArray(jsonData.lessons)) {
         throw new Error("Tệp JSON không đúng định dạng Sổ Lớp Học.");
