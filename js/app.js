@@ -1973,24 +1973,31 @@
         .join("");
     }
 
-    // Hiển thị rõ trạng thái đẩy thông báo khi TẮT WEB (ntfy / Telegram)
+    // Hiển thị rõ trạng thái đẩy thông báo khi TẮT WEB (Trạm Google Apps Script + ntfy / Telegram)
     const bgBanner = $("notif-bg-push-banner");
     if (bgBanner) {
       const alerts = window.dataStore.state.settings.alerts || {};
+      const relay = (alerts.relayUrl || "").trim();
       const ntfy = (alerts.ntfyTopic || "").trim();
       const hasTg = Boolean((alerts.telegramBotToken || "").trim() && (alerts.telegramChatId || "").trim());
-      if (ntfy || hasTg) {
+      if (relay && (ntfy || hasTg)) {
         const channels = [ntfy ? `App ntfy (${escapeHtml(ntfy)})` : "", hasTg ? "Telegram" : ""]
           .filter(Boolean)
           .join(" & ");
         bgBanner.className = "notif-bg-push-banner is-active";
         bgBanner.innerHTML = `✅ <strong>Báo thẳng điện thoại khi tắt web: ĐÃ BẬT</strong> (${channels}).`;
+      } else if (!relay && (ntfy || hasTg)) {
+        bgBanner.className = "notif-bg-push-banner is-warn";
+        bgBanner.innerHTML =
+          ui.role === "teacher"
+            ? `⚠️ Bạn đã có mã kênh nhưng <strong>chưa gắn Link Trạm Google Apps Script</strong> nên điện thoại chưa nhận được khi tắt web — <button type="button" class="text-link-btn open-alerts-tab-btn" style="font-size:0.75rem; font-weight:700;">gắn link tại đây</button>.`
+            : `⚠️ Giáo viên chưa gắn Link Trạm chuyển tiếp nên thông báo hiện chỉ hiện khi mở web.`;
       } else {
         bgBanner.className = "notif-bg-push-banner is-warn";
         bgBanner.innerHTML =
           ui.role === "teacher"
-            ? `⚠️ Thông báo trình duyệt chỉ nổ khi đang mở web. Để điện thoại báo kể cả khi <strong>tắt web</strong>, hãy <button type="button" class="text-link-btn open-alerts-tab-btn" style="font-size:0.75rem; font-weight:700;">bật mã kênh ntfy miễn phí tại đây</button>.`
-            : `⚠️ Để điện thoại nhận thông báo ngay cả khi <strong>tắt web</strong>, hãy nhờ Giáo viên bật mã kênh <strong>ntfy</strong> và bấm nút <em>Cài App</em> bên dưới.`;
+            ? `⚠️ Thông báo trình duyệt chỉ nổ khi đang mở web. Để điện thoại báo kể cả khi <strong>tắt web</strong>, hãy <button type="button" class="text-link-btn open-alerts-tab-btn" style="font-size:0.75rem; font-weight:700;">cài Trạm Apps Script & ntfy miễn phí tại đây</button>.`
+            : `⚠️ Để điện thoại nhận thông báo ngay cả khi <strong>tắt web</strong>, hãy nhờ Giáo viên bật kênh <strong>ntfy</strong> và bấm nút <em>Cài App</em> bên dưới.`;
       }
     }
 
@@ -2416,6 +2423,7 @@
     $("set-alert-submit").checked = settings.alerts?.notifyOnSubmit !== false;
     $("set-alert-late").checked = settings.alerts?.notifyOnLate !== false;
     $("set-alert-overdue").checked = settings.alerts?.notifyOnOverdue !== false;
+    $("set-relay-url").value = settings.alerts?.relayUrl || "";
     $("set-ntfy-topic").value = settings.alerts?.ntfyTopic || "";
     $("set-tg-token").value = settings.alerts?.telegramBotToken || "";
     $("set-tg-chatid").value = settings.alerts?.telegramChatId || "";
@@ -3817,6 +3825,17 @@
     $("run-reminder-now-btn").addEventListener("click", runDeadlineReminderNow);
 
     // Tab App & Thông báo PH: Tạo mã kênh ntfy & test gửi thông báo đẩy
+    // Tab App & Thông báo PH: Copy mã Apps Script, tạo mã kênh ntfy & test gửi thật qua Trạm
+    $("copy-relay-code-btn").addEventListener("click", async () => {
+      const code = window.pwaNotify?.RELAY_SCRIPT_TEMPLATE || "";
+      try {
+        await navigator.clipboard.writeText(code);
+        showToast("✅ Đã sao chép mã Google Apps Script! Hãy dán vào script.google.com.", "success");
+      } catch (_) {
+        showToast("Không sao chép tự động được, hãy mở tệp google-apps-script-relay.gs.", "error");
+      }
+    });
+
     $("gen-ntfy-topic-btn").addEventListener("click", () => {
       const shortSlug = (window.dataStore.state.settings.studentShortName || "hocsinh")
         .toLowerCase()
@@ -3829,24 +3848,31 @@
 
     $("test-ntfy-btn").addEventListener("click", async () => {
       const resEl = $("ntfy-test-result");
+      const relayUrl = $("set-relay-url").value.trim();
       const topic = $("set-ntfy-topic").value.trim();
       resEl.className = "test-result-text";
+      if (!relayUrl) {
+        resEl.className = "test-result-text err";
+        resEl.textContent = "❌ Cần dán Link Web App Google Apps Script ở mục phía trên trước.";
+        return;
+      }
       if (!topic) {
         resEl.className = "test-result-text err";
         resEl.textContent = "❌ Hãy nhập hoặc tạo tên kênh ntfy trước.";
         return;
       }
-      resEl.textContent = "Đang gửi thông báo thử tới App ntfy...";
+      resEl.textContent = "Đang gửi thông báo thật qua Trạm Google Apps Script tới App ntfy...";
       try {
         await window.pwaNotify.sendNtfyPush({
+          relayUrl,
           topic,
-          title: "🔔 Sổ Lớp Học · Thử kết nối thành công",
+          title: "🔔 Sổ Lớp Học · Kết nối điện thoại thành công!",
           message:
-            "Phụ huynh và Giáo viên sẽ nhận được cảnh báo ngay tại đây khi học sinh nộp bài, nộp muộn hoặc chưa làm BTVN.",
+            "Điện thoại đã nhận được thông báo đẩy kể cả khi tắt web! Khi học sinh nộp bài, nộp muộn hoặc có học phí mới, máy sẽ đổ chuông ngay.",
           urgent: false,
         });
         resEl.className = "test-result-text ok";
-        resEl.textContent = `✅ Đã gửi thành công tới kênh "${topic}"! Kiểm tra điện thoại nhé.`;
+        resEl.textContent = `✅ Đã gửi THẬT thành công tới kênh "${topic}"! Kiểm tra màn hình điện thoại ngay nhé.`;
       } catch (err) {
         resEl.className = "test-result-text err";
         resEl.textContent = `❌ Lỗi: ${err.message}`;
@@ -3855,25 +3881,32 @@
 
     $("test-tg-btn").addEventListener("click", async () => {
       const resEl = $("tg-test-result");
+      const relayUrl = $("set-relay-url").value.trim();
       const token = $("set-tg-token").value.trim();
       const chatId = $("set-tg-chatid").value.trim();
       resEl.className = "test-result-text";
+      if (!relayUrl) {
+        resEl.className = "test-result-text err";
+        resEl.textContent = "❌ Cần dán Link Web App Google Apps Script ở mục phía trên trước.";
+        return;
+      }
       if (!token || !chatId) {
         resEl.className = "test-result-text err";
         resEl.textContent = "❌ Cần nhập đủ Bot Token và Chat ID.";
         return;
       }
-      resEl.textContent = "Đang gửi tin nhắn thử Telegram...";
+      resEl.textContent = "Đang gửi tin nhắn thử tới Telegram qua Trạm Google Apps Script...";
       try {
         await window.pwaNotify.sendTelegramPush({
+          relayUrl,
           botToken: token,
           chatId,
-          title: "🔔 Sổ Lớp Học · Kết nối Telegram thành công",
+          title: "🔔 Sổ Lớp Học · Kết nối Telegram thành công!",
           message:
-            "Nhóm sẽ tự động nhận thông báo khi học sinh nộp bài, nộp muộn hoặc có bài tập quá hạn chưa nộp.",
+            "Nhóm sẽ tự động nhận thông báo ngay lập tức khi học sinh nộp bài, nộp muộn hoặc có thông báo học phí.",
         });
         resEl.className = "test-result-text ok";
-        resEl.textContent = "✅ Đã gửi tin nhắn thử tới Telegram!";
+        resEl.textContent = "✅ Đã gửi tin nhắn THẬT thành công tới Telegram!";
       } catch (err) {
         resEl.className = "test-result-text err";
         resEl.textContent = `❌ Lỗi: ${err.message}`;
@@ -4025,6 +4058,7 @@
           notifyOnSubmit: $("set-alert-submit").checked,
           notifyOnLate: $("set-alert-late").checked,
           notifyOnOverdue: $("set-alert-overdue").checked,
+          relayUrl: $("set-relay-url").value.trim(),
           ntfyTopic: $("set-ntfy-topic").value.trim(),
           telegramBotToken: $("set-tg-token").value.trim(),
           telegramChatId: $("set-tg-chatid").value.trim(),

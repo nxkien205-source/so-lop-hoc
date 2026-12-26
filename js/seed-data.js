@@ -28,6 +28,7 @@ window.createSeedData = function createSeedData() {
         notifyOnSubmit: true,
         notifyOnLate: true,
         notifyOnOverdue: true,
+        relayUrl: "",
         ntfyTopic: "",
         telegramBotToken: "",
         telegramChatId: "",
