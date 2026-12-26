@@ -670,3 +670,195 @@
     padding: 2px 6px;
   }
 }
+
+/* =========================================================
+   TRANG TRÍ GẮN TRỰC TIẾP TRÊN TRANG SÁCH, TỪNG DÒNG & DÒNG TRỐNG
+   ========================================================= */
+
+/* Dây cờ / dải item chạy ngang đỉnh mỗi trang sách */
+.page-top-garland {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin: -10px -8px 14px;
+  padding: 5px 10px 7px;
+  border-bottom: 1.5px dashed color-mix(in srgb, var(--accent) 34%, var(--border));
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--accent-soft) 72%, transparent),
+    transparent
+  );
+  border-radius: 8px 8px 0 0;
+  position: relative;
+  user-select: none;
+}
+
+.page-garland-node {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.96rem;
+  line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.08));
+  animation: festivalBob 3.6s ease-in-out infinite;
+}
+.page-garland-node:nth-child(2n) {
+  animation-delay: 0.6s;
+}
+.page-garland-node:nth-child(3n) {
+  animation-delay: 1.2s;
+}
+
+.page-garland-wire {
+  flex: 1;
+  height: 1px;
+  border-top: 1px dotted color-mix(in srgb, var(--accent) 45%, var(--border));
+  min-width: 8px;
+}
+
+/* Icon lễ hội gắn cạnh tiêu đề từng mục trong trang sách */
+.block-festival-icon {
+  display: inline-block;
+  margin-right: 4px;
+  font-size: 0.9rem;
+  vertical-align: -1px;
+}
+
+/* Đường kẻ ngăn cách giữa các dòng mục có gắn item lễ hội */
+.festival-line-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px 0 12px;
+  color: var(--accent);
+  font-size: 0.8rem;
+  opacity: 0.82;
+  user-select: none;
+}
+.festival-line-divider::before,
+.festival-line-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in srgb, var(--accent) 38%, var(--border)),
+    transparent
+  );
+}
+
+/* Dây treo item lắc lư ở phần dòng trống cuối trang sách & trang trống */
+.hanging-ornaments-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-around;
+  width: 100%;
+  padding: 0 8px;
+  border-top: 1.5px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  position: relative;
+  user-select: none;
+  pointer-events: none;
+}
+
+.ornament-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: top center;
+  animation: ornamentSwing 4.2s ease-in-out infinite;
+}
+.ornament-drop:nth-child(2n) {
+  animation-duration: 4.8s;
+  animation-delay: 0.7s;
+}
+.ornament-drop:nth-child(3n) {
+  animation-duration: 3.9s;
+  animation-delay: 1.3s;
+}
+
+.ornament-string {
+  width: 1.5px;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--accent) 55%, var(--border)),
+    color-mix(in srgb, var(--accent) 25%, var(--border))
+  );
+}
+
+.ornament-charm {
+  margin-top: -2px;
+  font-size: 1.15rem;
+  line-height: 1;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.12));
+}
+
+@keyframes ornamentSwing {
+  0%, 100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+/* Dải treo mini ở khoảng dòng trống cuối trang buổi học */
+.page-bottom-ornaments {
+  margin-top: 14px;
+  padding-top: 2px;
+  opacity: 0.9;
+}
+.page-bottom-ornaments .ornament-charm {
+  font-size: 0.95rem;
+}
+
+/* Các dòng kẻ trống có treo / gắn icon lễ hội cho trang trống */
+.empty-page-decor-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  justify-content: space-between;
+}
+
+.empty-lined-notes {
+  width: 100%;
+  margin: 18px 0 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.empty-ruled-line {
+  height: 30px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--accent) 24%, var(--border));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-size: 0.85rem;
+  opacity: 0.72;
+  user-select: none;
+}
+
+.empty-inline-ornament {
+  margin-left: 6px;
+  opacity: 0.85;
+  letter-spacing: 3px;
+}
+
+/* Ẩn input file chuẩn (không dùng attribute hidden để tương thích mọi trình duyệt) */
+.sr-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
