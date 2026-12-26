@@ -24,6 +24,7 @@
   <!-- ================= MÀN HÌNH ĐĂNG NHẬP ================= -->
   <div id="login-screen" class="login-screen">
     <div class="login-card">
+      <div id="login-festival-strip" class="login-festival-strip hidden"></div>
       <div class="login-header">
         <div class="login-brand-row">
           <h1 class="serif-title">Sổ Lớp Học</h1>
@@ -127,6 +128,9 @@
         <button type="button" id="logout-btn" class="logout-link">Đăng xuất</button>
       </div>
     </header>
+
+    <!-- DẢI BĂNG RÔN TRANG TRÍ LỄ HỘI / CUNG HOÀNG ĐẠO -->
+    <div id="festival-ribbon" class="festival-ribbon hidden" aria-hidden="true"></div>
 
     <!-- BODY LAYOUT -->
     <div class="app-body">
@@ -232,6 +236,30 @@
           <!-- JS render tự động -->
         </section>
 
+        <!-- KHO TỔNG HỢP CÔNG THỨC TOÀN BỘ CHƯƠNG (LUÔN NỔI BẬT TRÊN ĐẦU CHO HỌC SINH) -->
+        <section id="formula-hub-card" class="formula-hub-card" aria-label="Tổng hợp công thức toàn bộ chương">
+          <div class="formula-hub-header">
+            <div class="formula-hub-title-wrap">
+              <span class="formula-hub-badge">📚 Góc Ôn Tập</span>
+              <div>
+                <h2 class="formula-hub-title">Tổng hợp công thức toàn bộ chương</h2>
+                <p id="formula-hub-sub" class="formula-hub-sub">Tài liệu công thức trọng tâm — bấm vào tên tệp để xem trực tiếp hoặc tải về</p>
+              </div>
+            </div>
+            <div class="formula-hub-actions">
+              <button type="button" id="open-formula-modal-btn" class="btn btn-primary btn-sm teacher-only">
+                📎 + Tải file công thức
+              </button>
+              <button type="button" id="formula-toggle-btn" class="btn btn-outline btn-sm">Thu gọn</button>
+            </div>
+          </div>
+          <div id="formula-hub-body" class="formula-hub-body">
+            <div id="formula-hub-list" class="formula-hub-list">
+              <!-- JS render danh sách tệp công thức -->
+            </div>
+          </div>
+        </section>
+
         <!-- Điều hướng trên -->
         <div class="book-nav" id="book-nav-top">
           <button type="button" class="btn btn-nav prev-spread-btn">‹ Trang trước</button>
@@ -244,6 +272,10 @@
 
         <!-- Cuốn sổ mở 2 trang -->
         <div class="notebook-shell" id="notebook-shell">
+          <span id="corner-tl" class="notebook-corner-badge corner-tl hidden" aria-hidden="true"></span>
+          <span id="corner-tr" class="notebook-corner-badge corner-tr hidden" aria-hidden="true"></span>
+          <span id="corner-bl" class="notebook-corner-badge corner-bl hidden" aria-hidden="true"></span>
+          <span id="corner-br" class="notebook-corner-badge corner-br hidden" aria-hidden="true"></span>
           <div class="notebook-spread" id="notebook-spread">
             <!-- JS sẽ render 2 trang buổi học vào đây -->
           </div>
@@ -541,6 +573,17 @@
               <small class="field-help">Giúp vẽ thanh tiến độ sau mỗi ngày học sinh nộp bài.</small>
             </div>
           </div>
+        </div>
+
+        <div class="direct-file-dropbox" style="margin-bottom:14px;">
+          <div class="direct-file-box-head">
+            <span>📎 Tệp đính kèm Bài tập về nhà (PDF, Word, Ảnh...)</span>
+            <label class="btn btn-sm btn-outline file-btn-label">
+              + Tải tệp BTVN
+              <input type="file" id="lesson-hw-files-input" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,image/*" multiple hidden />
+            </label>
+          </div>
+          <div id="modal-hw-files-list" class="modal-files-list"></div>
         </div>
 
         <div class="form-group ai-rubric-box">
@@ -867,6 +910,61 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-outline modal-close" data-close="quick-class-modal">Hủy</button>
           <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL THÊM TỆP CÔNG THỨC TOÀN BỘ CHƯƠNG ================= -->
+  <div id="formula-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="formula-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="formula-modal-title" class="serif-title">📚 Thêm tài liệu tổng hợp công thức</h2>
+        <button type="button" class="close-x-btn modal-close" data-close="formula-modal">✕</button>
+      </div>
+      <form id="formula-form" class="modal-body">
+        <div class="form-group">
+          <label for="formula-chapter">Chương / Phạm vi *</label>
+          <input type="text" id="formula-chapter" placeholder="VD: Toàn bộ chương Vectơ, Cả năm Toán 9..." required />
+          <div class="subject-presets" id="formula-chapter-presets">
+            <button type="button" class="subject-chip" data-chapter="Tổng hợp cả năm">Tổng hợp cả năm</button>
+            <button type="button" class="subject-chip" data-chapter="Chương 1">Chương 1</button>
+            <button type="button" class="subject-chip" data-chapter="Chương 2">Chương 2</button>
+            <button type="button" class="subject-chip" data-chapter="Chương 3">Chương 3</button>
+            <button type="button" class="subject-chip" data-chapter="Đại số">Đại số</button>
+            <button type="button" class="subject-chip" data-chapter="Hình học">Hình học</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="formula-title">Tiêu đề hiển thị (tùy chọn — để trống sẽ lấy tên tệp)</label>
+          <input type="text" id="formula-title" placeholder="VD: Bảng công thức Vectơ & Tích vô hướng đầy đủ" />
+        </div>
+
+        <div class="form-group">
+          <label for="formula-note">Ghi chú nhắc học sinh (tùy chọn)</label>
+          <input type="text" id="formula-note" placeholder="VD: Học thuộc trước khi làm đề kiểm tra giữa kỳ" />
+        </div>
+
+        <div class="direct-file-dropbox" style="margin-bottom:14px;">
+          <div class="direct-file-box-head">
+            <span>📎 Tải thẳng tệp công thức (PDF, Word, Ảnh · tối đa 8 MB)</span>
+            <label class="btn btn-sm btn-primary file-btn-label">
+              Chọn tệp từ máy
+              <input type="file" id="formula-file-input" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,image/*" hidden />
+            </label>
+          </div>
+          <div id="formula-selected-file" class="field-help">Chưa chọn tệp (bạn có thể chọn tệp từ máy hoặc dán link bên dưới).</div>
+        </div>
+
+        <div class="form-group">
+          <label for="formula-url">Hoặc dán link tài liệu ngoài (tùy chọn)</label>
+          <input type="url" id="formula-url" placeholder="https://..." />
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline modal-close" data-close="formula-modal">Hủy</button>
+          <button type="submit" id="formula-submit-btn" class="btn btn-primary">Lưu lên đầu sổ</button>
         </div>
       </form>
     </div>
