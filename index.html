@@ -365,6 +365,7 @@
       </div>
       <div class="drawer-header-actions">
         <button type="button" id="mark-all-read-btn" class="text-link-btn">Đã đọc hết</button>
+        <button type="button" id="clear-all-notifs-btn" class="text-link-btn teacher-only" style="color:var(--danger);">🗑️ Xóa tất cả</button>
         <button type="button" id="notif-close-btn" class="text-link-btn">Đóng</button>
       </div>
     </div>
@@ -373,9 +374,10 @@
       <button type="button" id="enable-push-btn" class="btn btn-primary btn-full">
         📲 Bật thông báo trên thiết bị này
       </button>
+      <div id="notif-bg-push-banner" class="notif-bg-push-banner"></div>
       <div class="notif-push-subrow">
         <button type="button" id="drawer-install-app-btn" class="btn btn-sm btn-outline btn-full">
-          📱 Cài App lên màn hình chính (Tiện cho Phụ huynh)
+          📱 Cài App & Bật báo khi tắt màn hình
         </button>
       </div>
       <p id="push-status-text" class="push-status-note hidden"></p>
@@ -914,6 +916,31 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-outline modal-close" data-close="quick-class-modal">Hủy</button>
           <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL XÁC NHẬN GỬI THÔNG BÁO HỌC PHÍ ================= -->
+  <div id="tuition-confirm-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tuition-confirm-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="tuition-confirm-title" class="serif-title">📢 Xác nhận gửi thông báo học phí</h2>
+        <button type="button" class="close-x-btn modal-close" data-close="tuition-confirm-modal">✕</button>
+      </div>
+      <form id="tuition-confirm-form" class="modal-body">
+        <div id="tuition-confirm-summary" class="tuition-confirm-summary">
+          <!-- JS render chi tiết học phí tháng -->
+        </div>
+
+        <div class="form-group">
+          <label for="tuition-confirm-note">Ghi chú kèm theo (tùy chọn — VD: số tài khoản ngân hàng, lời nhắn phụ huynh)</label>
+          <textarea id="tuition-confirm-note" rows="2" placeholder="VD: Phụ huynh vui lòng chuyển khoản vào STK... Xin cảm ơn!"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline modal-close" data-close="tuition-confirm-modal">Hủy, xem lại</button>
+          <button type="submit" id="tuition-confirm-send-btn" class="btn btn-primary">✅ Xác nhận & Gửi thông báo</button>
         </div>
       </form>
     </div>
