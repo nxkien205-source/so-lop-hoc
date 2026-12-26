@@ -562,3 +562,111 @@
     transform: scale(1.18);
   }
 }
+
+/* =========================================================
+   BĂNG RÔN & ITEM TRANG TRÍ LỄ HỘI / CUNG HOÀNG ĐẠO
+   ========================================================= */
+.festival-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 7px 18px;
+  background: linear-gradient(
+    90deg,
+    var(--accent-soft),
+    color-mix(in srgb, var(--accent) 18%, var(--surface)),
+    var(--accent-soft)
+  );
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 26%, var(--border));
+  color: var(--text-heading);
+  font-size: 0.81rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.festival-ribbon-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 1rem;
+}
+
+.festival-ribbon-icons span {
+  display: inline-block;
+  animation: festivalBob 3.2s ease-in-out infinite;
+}
+.festival-ribbon-icons span:nth-child(even) {
+  animation-delay: 0.7s;
+}
+
+@keyframes festivalBob {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2.5px) rotate(5deg);
+  }
+}
+
+/* 4 góc trang trí item trên vỏ cuốn sổ */
+.notebook-shell {
+  position: relative;
+}
+
+.notebook-corner-badge {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  box-shadow: var(--shadow-sm);
+  font-size: 0.92rem;
+  line-height: 1.1;
+}
+.notebook-corner-badge.corner-tl {
+  top: -10px;
+  left: 14px;
+}
+.notebook-corner-badge.corner-tr {
+  top: -10px;
+  right: 14px;
+}
+.notebook-corner-badge.corner-bl {
+  bottom: -10px;
+  left: 14px;
+}
+.notebook-corner-badge.corner-br {
+  bottom: -10px;
+  right: 14px;
+}
+
+/* Dải icon lễ hội nhỏ ngay trên thẻ Đăng nhập */
+.login-festival-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 10px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  border: 1px dashed color-mix(in srgb, var(--accent) 35%, transparent);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-heading);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .notebook-corner-badge {
+    font-size: 0.78rem;
+    padding: 2px 6px;
+  }
+}
