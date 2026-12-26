@@ -247,8 +247,12 @@
               </div>
             </div>
             <div class="formula-hub-actions">
-              <button type="button" id="open-formula-modal-btn" class="btn btn-primary btn-sm teacher-only">
-                📎 + Tải file công thức
+              <button type="button" id="quick-upload-formula-btn" class="btn btn-primary btn-sm teacher-only" title="Chọn 1 hoặc nhiều tệp công thức tải thẳng lên đầu sổ ngay">
+                📎 Tải file nhanh
+              </button>
+              <input type="file" id="quick-formula-file-input" class="sr-file-input" multiple />
+              <button type="button" id="open-formula-modal-btn" class="btn btn-outline btn-sm teacher-only" title="Thêm tệp công thức kèm tên chương & ghi chú">
+                + Ghi chú / Link
               </button>
               <button type="button" id="formula-toggle-btn" class="btn btn-outline btn-sm">Thu gọn</button>
             </div>
@@ -922,10 +926,10 @@
         <h2 id="formula-modal-title" class="serif-title">📚 Thêm tài liệu tổng hợp công thức</h2>
         <button type="button" class="close-x-btn modal-close" data-close="formula-modal">✕</button>
       </div>
-      <form id="formula-form" class="modal-body">
+      <form id="formula-form" class="modal-body" novalidate>
         <div class="form-group">
-          <label for="formula-chapter">Chương / Phạm vi *</label>
-          <input type="text" id="formula-chapter" placeholder="VD: Toàn bộ chương Vectơ, Cả năm Toán 9..." required />
+          <label for="formula-chapter">Chương / Phạm vi</label>
+          <input type="text" id="formula-chapter" value="Tổng hợp cả năm" placeholder="VD: Toàn bộ chương Vectơ, Cả năm Toán 9..." />
           <div class="subject-presets" id="formula-chapter-presets">
             <button type="button" class="subject-chip" data-chapter="Tổng hợp cả năm">Tổng hợp cả năm</button>
             <button type="button" class="subject-chip" data-chapter="Chương 1">Chương 1</button>
@@ -948,19 +952,21 @@
 
         <div class="direct-file-dropbox" style="margin-bottom:14px;">
           <div class="direct-file-box-head">
-            <span>📎 Tải thẳng tệp công thức (PDF, Word, Ảnh · tối đa 8 MB)</span>
-            <label class="btn btn-sm btn-primary file-btn-label">
-              Chọn tệp từ máy
-              <input type="file" id="formula-file-input" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,image/*" hidden />
-            </label>
+            <span>📎 Tải thẳng tệp công thức (PDF, Word, Ảnh · tối đa 10 MB)</span>
+            <button type="button" id="formula-pick-file-btn" class="btn btn-sm btn-primary">
+              📂 Chọn tệp từ máy
+            </button>
+            <input type="file" id="formula-file-input" class="sr-file-input" />
           </div>
           <div id="formula-selected-file" class="field-help">Chưa chọn tệp (bạn có thể chọn tệp từ máy hoặc dán link bên dưới).</div>
         </div>
 
         <div class="form-group">
           <label for="formula-url">Hoặc dán link tài liệu ngoài (tùy chọn)</label>
-          <input type="url" id="formula-url" placeholder="https://..." />
+          <input type="text" id="formula-url" placeholder="https://..." />
         </div>
+
+        <p id="formula-upload-status" class="test-result-text" style="margin:0 0 8px;"></p>
 
         <div class="modal-footer">
           <button type="button" class="btn btn-outline modal-close" data-close="formula-modal">Hủy</button>

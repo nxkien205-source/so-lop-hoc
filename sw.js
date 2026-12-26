@@ -1,5 +1,5 @@
 /* Service Worker cho Ứng dụng PWA Sổ Lớp Học */
-const CACHE_NAME = "so-lop-hoc-pwa-v6";
+const CACHE_NAME = "so-lop-hoc-pwa-v7";
 const CORE_ASSETS = [
   "./",
   "./index.html",
