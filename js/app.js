@@ -419,6 +419,72 @@
     }
 
     syncThemePopoverUI(cfg);
+    if (ui.role) {
+      renderBookSpread();
+    }
+  }
+
+  function getActiveFestivalDecor() {
+    const cfg = getActiveThemeConfig();
+    if (cfg.fxEnabled === false) return null;
+    const meta = window.getThemeMeta ? window.getThemeMeta(cfg.preset) : null;
+    if (!meta || !Array.isArray(meta.bannerIcons) || meta.bannerIcons.length === 0) {
+      return null;
+    }
+    return { meta, icons: meta.bannerIcons };
+  }
+
+  function renderPageTopGarland(decor) {
+    if (!decor) return "";
+    const list = decor.icons.slice(0, 7);
+    const pieces = [];
+    list.forEach((ic, idx) => {
+      pieces.push(`<span class="page-garland-node">${ic}</span>`);
+      if (idx < list.length - 1) pieces.push(`<span class="page-garland-wire"></span>`);
+    });
+    return `<div class="page-top-garland" aria-hidden="true">${pieces.join("")}</div>`;
+  }
+
+  function renderHangingOrnaments(decor, compact = false) {
+    if (!decor) return "";
+    const lengths = compact ? [14, 24, 18, 28, 16, 22] : [22, 42, 28, 52, 34, 46, 24];
+    const items = lengths.map((h, i) => {
+      const icon = decor.icons[i % decor.icons.length];
+      return `
+        <span class="ornament-drop">
+          <span class="ornament-string" style="height:${h}px"></span>
+          <span class="ornament-charm">${icon}</span>
+        </span>
+      `;
+    });
+    return `<div class="hanging-ornaments-row ${
+      compact ? "page-bottom-ornaments" : ""
+    }" aria-hidden="true">${items.join("")}</div>`;
+  }
+
+  function renderFestivalDivider(decor, offset = 0) {
+    if (!decor) return "";
+    const a = decor.icons[offset % decor.icons.length];
+    const b = decor.icons[(offset + 1) % decor.icons.length];
+    const c = decor.icons[(offset + 2) % decor.icons.length];
+    return `<div class="festival-line-divider" aria-hidden="true"><span>${a}</span><span>${b}</span><span>${c}</span></div>`;
+  }
+
+  function renderEmptyRuledLines(decor) {
+    if (!decor) return "";
+    const rows = [0, 1, 2, 3, 4].map((idx) => {
+      const leftIc = idx % 2 === 0 ? decor.icons[idx % decor.icons.length] : "";
+      const rightIc = idx % 2 === 1 ? decor.icons[(idx + 2) % decor.icons.length] : "";
+      return `<div class="empty-ruled-line"><span>${leftIc}</span><span>${rightIc}</span></div>`;
+    });
+    return `<div class="empty-lined-notes" aria-hidden="true">${rows.join("")}</div>`;
+  }
+
+  function festivalLabelIcon(decor, idx) {
+    if (!decor) return "";
+    return `<span class="block-festival-icon" aria-hidden="true">${
+      decor.icons[idx % decor.icons.length]
+    }</span>`;
   }
 
   function renderFestivalDecorations(meta, fxEnabled) {
@@ -1053,19 +1119,30 @@
     });
 
     const spreadEl = $("notebook-spread");
+    const activeDecor = getActiveFestivalDecor();
     if (lessons.length === 0) {
       spreadEl.innerHTML = `
         <article class="book-page book-page-left book-page-empty">
-          <div class="empty-notebook-icon">📓</div>
-          <h3 class="serif-title">Tháng này chưa có buổi học nào</h3>
-          <p>${
-            ui.role === "teacher"
-              ? 'Bấm "+ Thêm buổi học" ở cột bên trái để bắt đầu ghi sổ.'
-              : "Giáo viên chưa cập nhật buổi học cho tháng này."
-          }</p>
+          <div class="empty-page-decor-wrap">
+            ${renderHangingOrnaments(activeDecor, false)}
+            <div style="padding:18px 0;">
+              <div class="empty-notebook-icon">${activeDecor ? activeDecor.meta.icon : "📓"}</div>
+              <h3 class="serif-title">Tháng này chưa có buổi học nào</h3>
+              <p>${
+                ui.role === "teacher"
+                  ? 'Bấm "+ Thêm buổi học" ở cột bên trái để bắt đầu ghi sổ.'
+                  : "Giáo viên chưa cập nhật buổi học cho tháng này."
+              }</p>
+            </div>
+            ${renderEmptyRuledLines(activeDecor)}
+          </div>
         </article>
         <article class="book-page book-page-right book-page-empty">
-          <p class="field-help">Các trang sổ sẽ tự động mở hai trang song song khi có buổi học.</p>
+          <div class="empty-page-decor-wrap">
+            ${renderHangingOrnaments(activeDecor, false)}
+            <p class="field-help">Các trang sổ sẽ tự động mở hai trang song song khi có buổi học.</p>
+            ${renderEmptyRuledLines(activeDecor)}
+          </div>
         </article>
       `;
       return;
@@ -1081,18 +1158,25 @@
       (rightLesson
         ? renderLessonPage(rightLesson, rightIdx + 1, lessons.length, "right")
         : `<article class="book-page book-page-right book-page-empty">
-             <div class="empty-notebook-icon">✍️</div>
-             <p>Trang trống · Sẵn sàng cho buổi học tiếp theo</p>
-             ${
-               ui.role === "teacher"
-                 ? `<button type="button" class="btn btn-outline btn-sm quick-add-lesson-btn">+ Thêm buổi học mới</button>`
-                 : ""
-             }
+             <div class="empty-page-decor-wrap">
+               ${renderHangingOrnaments(activeDecor, false)}
+               <div style="padding:14px 0;">
+                 <div class="empty-notebook-icon">${activeDecor ? activeDecor.meta.icon : "✍️"}</div>
+                 <p>Trang trống · Sẵn sàng cho buổi học tiếp theo</p>
+                 ${
+                   ui.role === "teacher"
+                     ? `<button type="button" class="btn btn-outline btn-sm quick-add-lesson-btn">+ Thêm buổi học mới</button>`
+                     : ""
+                 }
+               </div>
+               ${renderEmptyRuledLines(activeDecor)}
+             </div>
            </article>`);
   }
 
   function renderLessonPage(lesson, pageNum, totalPages, side) {
     const isTeacher = ui.role === "teacher";
+    const decor = getActiveFestivalDecor();
     const isStudent = ui.role === "student";
     const submissions = getSubmissionsForLesson(lesson.id);
     const hasSubmission = submissions.length > 0;
@@ -1312,9 +1396,12 @@
 
     // Bình luận
     const comments = lesson.comments || [];
+    const emptyInlineIcons = decor
+      ? `<span class="empty-inline-ornament" aria-hidden="true">${decor.icons.slice(0, 3).join("")}</span>`
+      : "";
     const commentsHtml =
       comments.length === 0
-        ? `<div class="comment-empty">Chưa có bình luận nào.</div>`
+        ? `<div class="comment-empty">Chưa có bình luận nào.${emptyInlineIcons}</div>`
         : comments
             .map(
               (c) => `
@@ -1334,6 +1421,7 @@
 
     return `
       <article class="book-page book-page-${side}" data-lesson-id="${escapeHtml(lesson.id)}">
+        ${renderPageTopGarland(decor)}
         <div class="page-header">
           <div class="page-title-group">
             <h2 class="serif-title lesson-title">${escapeHtml(lesson.title)}</h2>
@@ -1369,12 +1457,12 @@
         </div>
 
         <div class="page-block">
-          <div class="block-label">Mục tiêu & nội dung học</div>
+          <div class="block-label"><span>${festivalLabelIcon(decor, 0)}Mục tiêu & nội dung học</span></div>
           <div class="lesson-content-text">${escapeHtml(lesson.content || "Chưa cập nhật nội dung.")}</div>
         </div>
 
         <div class="page-block">
-          <div class="block-label">Tài liệu & liên kết buổi học</div>
+          <div class="block-label"><span>${festivalLabelIcon(decor, 1)}Tài liệu & liên kết buổi học</span></div>
           <div class="pill-link-row">
             ${
               links.doc?.trim() || !(lesson.attachments?.docs?.length > 0)
@@ -1385,11 +1473,11 @@
             ${makeResourceLink(links.video, "🎬", "Video buổi học")}
             ${
               isTeacher
-                ? `<label class="quick-upload-pill" title="Tải thẳng PDF, Word, Ảnh lên mục Tài liệu (tối đa 8 MB)">
+                ? `<label class="quick-upload-pill" title="Tải thẳng PDF, Word, Ảnh lên mục Tài liệu (tối đa 10 MB)">
                     📎 + Tải tệp lên
-                    <input type="file" class="direct-file-upload-input" data-lesson-id="${escapeHtml(
+                    <input type="file" class="direct-file-upload-input sr-file-input" data-lesson-id="${escapeHtml(
                       lesson.id
-                    )}" data-bucket="docs" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,image/*" multiple hidden />
+                    )}" data-bucket="docs" multiple />
                   </label>`
                 : ""
             }
@@ -1398,7 +1486,7 @@
         </div>
 
         <div class="page-block">
-          <div class="block-label">Đề bài</div>
+          <div class="block-label"><span>${festivalLabelIcon(decor, 2)}Đề bài</span></div>
           <div class="pill-link-row">
             ${
               links.problem?.trim() || !(lesson.attachments?.problems?.length > 0)
@@ -1407,11 +1495,11 @@
             }
             ${
               isTeacher
-                ? `<label class="quick-upload-pill" title="Tải thẳng PDF, Word, Ảnh lên mục Đề bài (tối đa 8 MB)">
+                ? `<label class="quick-upload-pill" title="Tải thẳng PDF, Word, Ảnh lên mục Đề bài (tối đa 10 MB)">
                     📎 + Tải tệp đề lên
-                    <input type="file" class="direct-file-upload-input" data-lesson-id="${escapeHtml(
+                    <input type="file" class="direct-file-upload-input sr-file-input" data-lesson-id="${escapeHtml(
                       lesson.id
-                    )}" data-bucket="problems" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,image/*" multiple hidden />
+                    )}" data-bucket="problems" multiple />
                   </label>`
                 : ""
             }
@@ -1424,17 +1512,19 @@
           ${renderDirectFileChips(lesson.id, "problems", lesson.attachments?.problems, isTeacher)}
         </div>
 
+        ${renderFestivalDivider(decor, 0)}
+
         <div class="page-block">
           <div class="block-label">
-            <span>Bài tập về nhà</span>
+            <span>${festivalLabelIcon(decor, 3)}Bài tập về nhà</span>
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               ${
                 isTeacher
-                  ? `<label class="quick-upload-pill" title="Tải thẳng tệp đề BTVN (PDF, Word, Ảnh · tối đa 8 MB)">
+                  ? `<label class="quick-upload-pill" title="Tải thẳng tệp đề BTVN (PDF, Word, Ảnh · tối đa 10 MB)">
                       📎 + Tải tệp BTVN
-                      <input type="file" class="direct-file-upload-input" data-lesson-id="${escapeHtml(
+                      <input type="file" class="direct-file-upload-input sr-file-input" data-lesson-id="${escapeHtml(
                         lesson.id
-                      )}" data-bucket="homeworks" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,image/*" multiple hidden />
+                      )}" data-bucket="homeworks" multiple />
                     </label>
                     <button type="button" class="text-link-btn toggle-teacher-submit-btn" data-lesson-id="${escapeHtml(
                       lesson.id
@@ -1588,13 +1678,15 @@
           }
         </div>
 
+        ${renderFestivalDivider(decor, 2)}
+
         <div class="page-block">
-          <div class="block-label">Chấm bài & đánh giá</div>
+          <div class="block-label"><span>${festivalLabelIcon(decor, 4)}Chấm bài & đánh giá</span></div>
           ${evalHtml}
         </div>
 
         <div class="comments-section">
-          <div class="block-label">Bình luận</div>
+          <div class="block-label"><span>${festivalLabelIcon(decor, 5)}Bình luận</span></div>
           <div class="comments-list">${commentsHtml}</div>
           <form class="comment-form" data-lesson-id="${escapeHtml(lesson.id)}">
             <textarea name="text" placeholder="Viết bình luận..." required></textarea>
@@ -1602,7 +1694,8 @@
           </form>
         </div>
 
-        <div class="page-footer-num">— Trang ${pageNum} / ${totalPages} —</div>
+        ${renderHangingOrnaments(decor, true)}
+        <div class="page-footer-num">— ${decor ? decor.meta.icon + " " : ""}Trang ${pageNum} / ${totalPages}${decor ? " " + decor.meta.icon : ""} —</div>
       </article>
     `;
   }
@@ -3314,16 +3407,74 @@
       renderFormulaHub();
     });
 
+    // Tải nhanh 1 chạm ngay trên đầu thẻ Công thức (không cần qua modal)
+    $("quick-upload-formula-btn").addEventListener("click", () => {
+      $("quick-formula-file-input").value = "";
+      $("quick-formula-file-input").click();
+    });
+
+    $("quick-formula-file-input").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = "";
+      if (!files.length) return;
+      const btn = $("quick-upload-formula-btn");
+      btn.disabled = true;
+      btn.textContent = "⏳ Đang tải lên...";
+      showToast(`Đang tải ${files.length} tệp công thức lên Cloud...`, "info");
+      let okCount = 0;
+      const added = [];
+      for (const f of files) {
+        try {
+          const meta = await window.dataStore.uploadDirectFile(f);
+          added.push({
+            id: generateId("fm"),
+            chapter: window.dataStore.state.settings.subject || "Tổng hợp cả năm",
+            title: f.name.replace(/\.[^.]+$/, "") || f.name,
+            note: "",
+            file: meta,
+            url: "",
+            createdAt: new Date().toISOString(),
+          });
+          okCount++;
+        } catch (err) {
+          showToast(err.message || `Lỗi tải tệp ${f.name}`, "error");
+        }
+      }
+      if (added.length > 0) {
+        try {
+          const prevBank = Array.isArray(window.dataStore.state.settings.formulaBank)
+            ? window.dataStore.state.settings.formulaBank
+            : [];
+          await window.dataStore.saveSettings({
+            ...window.dataStore.state.settings,
+            formulaBank: [...added, ...prevBank],
+          });
+          ui.formulaCollapsed = false;
+          showToast(`📚 Đã tải và ghim ${okCount} tệp công thức lên đầu sổ!`, "success");
+        } catch (err) {
+          showToast("Lỗi lưu danh sách công thức: " + (err.message || err), "error");
+        }
+      }
+      btn.disabled = false;
+      btn.textContent = "📎 Tải file nhanh";
+    });
+
     $("open-formula-modal-btn").addEventListener("click", () => {
       ui.pendingFormulaFile = null;
-      $("formula-chapter").value = "";
+      $("formula-chapter").value = "Tổng hợp cả năm";
       $("formula-title").value = "";
       $("formula-note").value = "";
       $("formula-url").value = "";
       $("formula-file-input").value = "";
       $("formula-selected-file").textContent =
         "Chưa chọn tệp (bạn có thể chọn tệp từ máy hoặc dán link bên dưới).";
+      $("formula-upload-status").textContent = "";
       $("formula-modal").classList.remove("hidden");
+    });
+
+    $("formula-pick-file-btn").addEventListener("click", () => {
+      $("formula-file-input").value = "";
+      $("formula-file-input").click();
     });
 
     $("formula-chapter-presets").addEventListener("click", (e) => {
@@ -3335,13 +3486,18 @@
     $("formula-file-input").addEventListener("change", (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
-      if (f.size > 8 * 1024 * 1024) {
-        showToast(`Tệp "${f.name}" lớn hơn 8 MB, vui lòng nén nhẹ lại.`, "error");
+      if (f.size > 10 * 1024 * 1024) {
+        const st = $("formula-upload-status");
+        st.className = "test-result-text err";
+        st.textContent = `❌ Tệp "${f.name}" nặng ${(f.size / 1024 / 1024).toFixed(
+          1
+        )} MB (tối đa 10 MB).`;
         e.target.value = "";
         return;
       }
       ui.pendingFormulaFile = f;
       $("formula-selected-file").textContent = `✅ Đã chọn: ${f.name} (${formatFileSize(f.size)})`;
+      $("formula-upload-status").textContent = "";
       if (!$("formula-title").value.trim()) {
         $("formula-title").value = f.name.replace(/\.[^.]+$/, "");
       }
@@ -3349,23 +3505,34 @@
 
     $("formula-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const chapter = $("formula-chapter").value.trim() || "Tổng hợp";
+      const chapter = $("formula-chapter").value.trim() || "Tổng hợp cả năm";
       const title = $("formula-title").value.trim();
       const note = $("formula-note").value.trim();
       const url = $("formula-url").value.trim();
+      const statusEl = $("formula-upload-status");
 
       if (!ui.pendingFormulaFile && !url) {
-        showToast("Hãy chọn 1 tệp công thức từ máy hoặc dán link tài liệu.", "error");
+        statusEl.className = "test-result-text err";
+        statusEl.textContent = "❌ Hãy bấm 'Chọn tệp từ máy' hoặc dán link tài liệu trước khi lưu.";
         return;
       }
 
       const submitBtn = $("formula-submit-btn");
       submitBtn.disabled = true;
-      submitBtn.textContent = "Đang tải lên...";
+      submitBtn.textContent = "⏳ Đang tải lên...";
+      statusEl.className = "test-result-text";
+      statusEl.textContent = ui.pendingFormulaFile
+        ? "Đang tải tệp lên Cloud Firebase..."
+        : "Đang lưu tài liệu...";
       try {
         let uploadedMeta = null;
         if (ui.pendingFormulaFile) {
-          uploadedMeta = await window.dataStore.uploadDirectFile(ui.pendingFormulaFile);
+          uploadedMeta = await window.dataStore.uploadDirectFile(
+            ui.pendingFormulaFile,
+            (done, total) => {
+              statusEl.textContent = `Đang tải lên Cloud (${done}/${total})...`;
+            }
+          );
         }
         const prevBank = Array.isArray(window.dataStore.state.settings.formulaBank)
           ? window.dataStore.state.settings.formulaBank
@@ -3388,6 +3555,8 @@
         $("formula-modal").classList.add("hidden");
         showToast("📚 Đã ghim tệp công thức lên đầu sổ cho học sinh!", "success");
       } catch (err) {
+        statusEl.className = "test-result-text err";
+        statusEl.textContent = "❌ Lỗi: " + (err.message || "Không thể tải tệp lên.");
         showToast(err.message || "Lỗi khi tải tệp công thức.", "error");
       } finally {
         submitBtn.disabled = false;

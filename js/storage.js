@@ -66,10 +66,13 @@
       try {
         localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify(data));
       } catch (e) {
-        console.error("LocalStorage đầy hoặc lỗi ghi:", e);
-        throw new Error(
-          "Bộ nhớ trình duyệt gần đầy (do nhiều ảnh). Hãy kết nối Firebase Cloud hoặc giảm số ảnh đính kèm."
-        );
+        console.warn("LocalStorage đầy hoặc lỗi ghi:", e);
+        // Nếu đang ở chế độ Cloud Firebase thì không để bộ nhớ đệm local chặn việc lưu lên Cloud
+        if (this.mode !== "cloud") {
+          throw new Error(
+            "Bộ nhớ trình duyệt gần đầy (do nhiều ảnh). Hãy kết nối Firebase Cloud hoặc giảm số ảnh đính kèm."
+          );
+        }
       }
     }
 
@@ -450,14 +453,14 @@
       });
     }
 
-    async uploadDirectFile(file) {
-      const MAX_BYTES = 8 * 1024 * 1024; // 8 MB tối đa mỗi tệp
+    async uploadDirectFile(file, onProgress = null) {
+      const MAX_BYTES = 10 * 1024 * 1024; // 10 MB tối đa mỗi tệp
       if (!file) throw new Error("Không có tệp được chọn.");
       if (file.size > MAX_BYTES) {
         throw new Error(
           `Tệp "${file.name}" nặng ${(file.size / 1024 / 1024).toFixed(
             1
-          )} MB (vượt quá giới hạn 8 MB). Với tệp quá lớn hãy nén nhẹ hoặc dùng link Drive.`
+          )} MB (vượt quá giới hạn 10 MB). Với tệp quá lớn hãy nén nhẹ hoặc dùng link Drive.`
         );
       }
 
@@ -493,9 +496,9 @@
       // Lưu cache cục bộ (IndexedDB)
       await this._putFileIdb({ ...meta, dataUrl });
 
-      // Nếu đang kết nối Firebase Cloud -> tách thành từng mảnh <= 600KB để lưu vào Firestore miễn phí
+      // Nếu đang kết nối Firebase Cloud -> tách thành từng mảnh <= 500KB để lưu an toàn vào Firestore miễn phí
       if (this.mode === "cloud" && this.db) {
-        const CHUNK_SIZE = 600000;
+        const CHUNK_SIZE = 500000;
         const chunks = [];
         for (let offset = 0; offset < dataUrl.length; offset += CHUNK_SIZE) {
           chunks.push(dataUrl.slice(offset, offset + CHUNK_SIZE));
@@ -508,6 +511,7 @@
         });
 
         for (let i = 0; i < chunks.length; i++) {
+          if (typeof onProgress === "function") onProgress(i + 1, chunks.length);
           await fileDocRef.collection("chunks").doc(`c_${i}`).set({
             index: i,
             data: chunks[i],
